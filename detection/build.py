@@ -13,7 +13,7 @@ for rid,key,title,lvl,tech,tac,cond,fp in CLOUDTRAIL:
 for rid,title,lvl,tech,base,n,sec,fp in CORRELATION:
     x.append(f'  <rule id="{rid}" level="{lvl}" frequency="{n}" timeframe="{sec}">\n    <if_matched_sid>{base}</if_matched_sid>\n    <same_field>aws.sourceIPAddress</same_field>\n    <description>PFA: {title}</description>\n    <mitre><id>{tech}</id></mitre>\n  </rule>')
 x += ['</group>', '<group name="pfa,host,">',
- '  <rule id="100301" level="12">\n    <if_sid>5763</if_sid>\n    <description>PFA: SSH brute force</description>\n    <mitre><id>T1110.001</id></mitre>\n  </rule>',
+ '  <rule id="100301" level="12">\n    <if_sid>5712,5763</if_sid>\n    <description>PFA: SSH brute force</description>\n    <mitre><id>T1110.001</id></mitre>\n  </rule>',
  '  <rule id="100302" level="13">\n    <decoded_as>json</decoded_as>\n    <field name="rule">^PFA Cryptominer Process$</field>\n    <description>PFA: cryptominer process</description>\n    <mitre><id>T1496.001</id></mitre>\n  </rule>',
  '  <rule id="100303" level="14">\n    <decoded_as>json</decoded_as>\n    <field name="rule">^PFA Container Host Access$</field>\n    <description>PFA: possible container escape</description>\n    <mitre><id>T1611</id></mitre>\n  </rule>',
  '</group>', '']

@@ -140,7 +140,7 @@
 </group>
 <group name="pfa,host,">
   <rule id="100301" level="12">
-    <if_sid>5763</if_sid>
+    <if_sid>5712,5763</if_sid>
     <description>PFA: SSH brute force</description>
     <mitre><id>T1110.001</id></mitre>
   </rule>
