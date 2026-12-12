@@ -7,6 +7,7 @@
     - get_url: { url: "https://packages.wazuh.com/4.14/wazuh-install.sh", dest: /root/wazuh-install.sh, mode: "0700" }
     - command: bash /root/wazuh-install.sh -a
       args: { chdir: /root, creates: /var/ossec/bin/wazuh-control }
+    - file: { path: /var/ossec/logs/pfa_anomaly.json, state: touch, owner: wazuh, group: wazuh, mode: "0660" }
     - blockinfile:
         path: /var/ossec/etc/ossec.conf
         marker: "<!-- {mark} PFA -->"
@@ -26,6 +27,10 @@
                 <regions>{{ aws_region }}</regions>
               </bucket>
             </wodle>
+            <localfile>
+              <log_format>json</log_format>
+              <location>/var/ossec/logs/pfa_anomaly.json</location>
+            </localfile>
             <integration>
               <name>custom-soar</name>
               <group>pfa,</group>
@@ -39,7 +44,7 @@
         owner: root
         group: wazuh
         mode: "0640"
-        content: "{{ {'region': aws_region, 'quarantine_sg': quarantine_sg, 'telegram_token': telegram_token, 'telegram_chat_id': telegram_chat_id, 'abuseipdb_key': abuseipdb_key, 'thehive_url': thehive_url, 'thehive_key': thehive_key, 'dry_run': response_dry_run, 'protected_users': ['pfa-admin']} | to_json }}"
+        content: "{{ {'region': aws_region, 'quarantine_sg': quarantine_sg, 'telegram_token': telegram_token, 'telegram_chat_id': telegram_chat_id, 'abuseipdb_key': abuseipdb_key, 'otx_key': otx_key, 'allowed_countries': allowed_countries, 'lab_ips': groups['manager'] + groups['target'], 'thehive_verify_tls': thehive_verify_tls, 'thehive_url': thehive_url, 'thehive_key': thehive_key, 'dry_run': response_dry_run, 'protected_users': ['pfa-admin']} | to_json }}"
     - service: { name: wazuh-manager, state: restarted }
 
 - name: Target (k3s, Falco, Wazuh agent)
@@ -70,11 +75,19 @@
             keep_alive: false
             filename: /var/log/falco_events.json
     - copy: { src: ../detection/falco/pfa_falco.yaml, dest: /etc/falco/rules.d/pfa_falco.yaml }
+    - apt: { name: [suricata, prometheus-node-exporter] }
+    - replace: { path: /etc/suricata/suricata.yaml, regexp: 'interface: eth0', replace: "interface: {{ ansible_default_ipv4.interface }}" }
+    - command: suricata-update
+    - service: { name: suricata, state: restarted, enabled: true }
     - blockinfile:
         path: /var/ossec/etc/ossec.conf
         marker: "<!-- {mark} PFA -->"
         block: |
           <ossec_config>
+            <localfile>
+              <log_format>json</log_format>
+              <location>/var/log/suricata/eve.json</location>
+            </localfile>
             <localfile>
               <log_format>json</log_format>
               <location>/var/log/falco_events.json</location>

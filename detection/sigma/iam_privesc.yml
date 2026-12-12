@@ -1,0 +1,16 @@
+title: IAM policy or group change (possible escalation)
+id: 760f9791-7123-517b-bb17-7d5dd88997cb
+status: experimental
+description: IAM policy or group change (possible escalation) (AWS CloudTrail)
+tags:
+    - attack.t1098.003
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(PutUserPolicy|PutRolePolicy|PutGroupPolicy|CreatePolicyVersion|SetDefaultPolicyVersion|AddUserToGroup|AttachGroupPolicy)$'
+    condition: selection
+falsepositives:
+    - IaC deployment
+level: medium

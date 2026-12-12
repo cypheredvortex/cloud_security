@@ -5,3 +5,5 @@ variable "public_key_path" { default = "~/.ssh/id_ed25519.pub" }
 variable "manager_type" { default = "t3.large" }
 variable "target_type" { default = "t3.small" }
 variable "budget_usd" { default = "20" }
+variable "enable_vulnerable" { default = false }
+variable "enable_thehive" { default = false }

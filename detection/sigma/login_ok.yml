@@ -1,0 +1,17 @@
+title: Successful console login
+id: 3dc4a94c-d856-5959-a7d3-0369e123c3f8
+status: experimental
+description: Successful console login (AWS CloudTrail)
+tags:
+    - attack.t1078.004
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^ConsoleLogin$'
+        responseElements.ConsoleLogin|re: '^Success$'
+    condition: selection
+falsepositives:
+    - Normal logins; feeds anomaly detection
+level: low

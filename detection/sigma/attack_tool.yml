@@ -1,0 +1,16 @@
+title: API call from an offensive tool user agent
+id: 67846294-549c-5719-bd5d-51d3574cef77
+status: experimental
+description: API call from an offensive tool user agent (AWS CloudTrail)
+tags:
+    - attack.t1078.004
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        userAgent|re: '(?i)(pacu|kali)'
+    condition: selection
+falsepositives:
+    - Authorised testing from Kali
+level: high

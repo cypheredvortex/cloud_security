@@ -1,0 +1,8 @@
+# Prepares the optional TheHive host. The vendor init script is then run by hand (see README).
+- hosts: soar
+  become: true
+  tasks:
+    - apt: { name: [docker.io, docker-compose-v2, jq, git], update_cache: true }
+    - user: { name: ubuntu, groups: docker, append: true }
+    - git: { repo: "https://github.com/StrangeBeeCorp/docker.git", dest: /opt/strangebee }
+    - file: { path: /opt/strangebee, owner: ubuntu, group: ubuntu, recurse: true }

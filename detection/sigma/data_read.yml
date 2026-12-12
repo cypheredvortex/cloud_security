@@ -1,0 +1,17 @@
+title: Object read from the monitored data bucket
+id: 71f45ff9-eae2-5f69-8c87-8592cd849e48
+status: experimental
+description: Object read from the monitored data bucket (AWS CloudTrail)
+tags:
+    - attack.t1530
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^GetObject$'
+        requestParameters.bucketName|re: '^pfa-data-'
+    condition: selection
+falsepositives:
+    - Normal application access; only the correlation alerts
+level: low

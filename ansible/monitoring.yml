@@ -1,0 +1,39 @@
+- name: Prometheus and Grafana (infrastructure health)
+  hosts: manager
+  become: true
+  vars_files: [secrets.yml]
+  tasks:
+    - apt: { name: [prometheus, prometheus-node-exporter, gnupg], update_cache: true }
+    - blockinfile:
+        path: /etc/prometheus/prometheus.yml
+        marker: "  # {mark} PFA"
+        insertafter: "^scrape_configs:"
+        block: |2
+            - job_name: pfa-target
+              static_configs:
+                - targets: ["{{ target_private_ip }}:9100"]
+    - service: { name: prometheus, state: restarted }
+    - shell: |
+        curl -s https://apt.grafana.com/gpg.key | gpg --dearmor -o /usr/share/keyrings/grafana.gpg
+        echo "deb [signed-by=/usr/share/keyrings/grafana.gpg] https://apt.grafana.com stable main" > /etc/apt/sources.list.d/grafana.list
+        apt-get update
+      args: { creates: /etc/apt/sources.list.d/grafana.list }
+    - apt: { name: grafana }
+    - copy:
+        dest: /etc/grafana/provisioning/datasources/pfa.yaml
+        content: |
+          apiVersion: 1
+          datasources:
+            - { name: Prometheus, type: prometheus, uid: pfaprom, url: "http://localhost:9090", isDefault: true }
+    - copy:
+        dest: /etc/grafana/provisioning/dashboards/pfa.yaml
+        content: |
+          apiVersion: 1
+          providers:
+            - { name: pfa, type: file, options: { path: /var/lib/grafana/pfa } }
+    - file: { path: /var/lib/grafana/pfa, state: directory }
+    - copy: { src: ../dashboards/grafana_health.json, dest: /var/lib/grafana/pfa/health.json }
+    # Set the admin password before the first start.
+    - lineinfile: { path: /etc/grafana/grafana.ini, regexp: '^;?admin_password =', insertafter: '^\[security\]', line: "admin_password = {{ grafana_password }}" }
+      no_log: true
+    - service: { name: grafana-server, state: restarted, enabled: true }

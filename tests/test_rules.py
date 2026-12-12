@@ -22,5 +22,19 @@ class T(unittest.TestCase):
         self.assertIsNone(soar.plan(a, {"protected_users": ["pfa-admin"]}))
         a["data"]["aws"]["userIdentity"]["userName"] = "pfa-dev"
         self.assertEqual(soar.plan(a, {"protected_users": ["pfa-admin"]})[0], "disable_key")
+
+class Anomaly(unittest.TestCase):
+    MA, US = {"countryCode": "MA", "lat": 34.0, "lon": -6.8}, {"countryCode": "US", "lat": 40.7, "lon": -74.0}
+    def ev(self, arn="arn:aws:iam::1:user/a", kind="IAMUser", ip="8.8.8.8"):
+        return {"sourceIPAddress": ip, "userIdentity": {"type": kind, "arn": arn}}
+    def test_travel(self):
+        st = {}
+        self.assertEqual(soar.anomalies(self.ev(), self.MA, st, {}, 0), [])
+        self.assertEqual(soar.anomalies(self.ev(), self.US, st, {}, 600), ["unusual_country", "impossible_travel"])
+    def test_instance_creds(self):
+        e = self.ev("arn:aws:sts::1:assumed-role/r/i-0abc", "AssumedRole")
+        self.assertEqual(soar.anomalies(e, self.MA, {}, {}, 0), ["instance_creds_external"])
+        self.assertEqual(soar.anomalies(e, self.MA, {}, {"lab_ips": ["8.8.8.8"]}, 0), [])
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,9 +10,9 @@ Comment concevoir et déployer une plateforme capable de superviser une infrastr
 | ID | Exigence | Critère d'acceptation |
 |---|---|---|
 | F1 | Collecter CloudTrail, VPC Flow Logs, journaux système et runtime | Chaque source visible dans le dashboard |
-| F2 | Au moins 15 règles mappées ATT&CK | 25 règles documentées |
-| F3 | Corréler des événements répétés | 4 règles de corrélation |
-| F4 | Alerter les événements de niveau ≥ 10 | Notification Telegram reçue |
+| F2 | Au moins 15 règles mappées ATT&CK | 35 règles documentées |
+| F3 | Corréler des événements répétés | 6 règles de corrélation |
+| F4 | Alerter les événements de niveau ≥ 10 | Ticket créé et notification Telegram reçue |
 | F5 | Automatiser le confinement | 4 actions, mode simulation par défaut |
 | F6 | Valider par des attaques contrôlées | Tableau de résultats mesurés |
 
@@ -21,7 +21,8 @@ Infrastructure reproductible par code ; accès d'administration restreint à une
 
 ## Périmètre
 Inclus : AWS (VPC, EC2, S3, DynamoDB, IAM, CloudTrail), un nœud k3s, Wazuh, Falco.
-Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Suricata/Zeek, Prometheus/Grafana, apprentissage automatique, déploiement de TheHive (connecteur API fourni).
+Également inclus : Suricata, Prometheus et Grafana, détection comportementale, Isolation Forest, TheHive (optionnel).
+Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Zeek, Shuffle, Cortex.
 
 ## Choix de la plateforme Cloud
 AWS : CloudTrail offre une traçabilité détaillée des appels API, et des outils d'émulation d'attaque matures existent (Stratus Red Team, CloudGoat). Proxmox éviterait le coût mais n'offre pas de plan de contrôle IAM comparable.

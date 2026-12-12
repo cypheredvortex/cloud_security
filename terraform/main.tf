@@ -59,7 +59,7 @@ resource "aws_security_group" "manager" {
   name   = "pfa-manager"
   vpc_id = aws_vpc.lab.id
   dynamic "ingress" {
-    for_each = [22, 443]
+    for_each = [22, 443, 3000]
     content {
       from_port   = ingress.value
       to_port     = ingress.value
@@ -88,6 +88,12 @@ resource "aws_security_group" "target" {
     to_port     = 22
     protocol    = "tcp"
     cidr_blocks = [var.admin_cidr]
+  }
+  ingress {
+    from_port       = 9100
+    to_port         = 9100
+    protocol        = "tcp"
+    cidr_blocks     = ["10.20.1.0/24"]
   }
   egress {
     from_port   = 0

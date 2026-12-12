@@ -27,3 +27,23 @@ CORRELATION = [
  (100203,"Burst of denied API calls",11,"T1526",100116,10,120,"Broken application permissions"),
  (100204,"Mass instance creation (possible mining)",13,"T1496.001",100117,4,300,"Autoscaling"),
 ]
+
+CLOUDTRAIL += [
+ (100119,"login_ok","Successful console login",3,"T1078.004","Initial Access",{"eventName":"^ConsoleLogin$","responseElements.ConsoleLogin":"^Success$"},"Normal logins; feeds anomaly detection"),
+ (100120,"data_read","Object read from the monitored data bucket",3,"T1530","Collection",{"eventName":"^GetObject$","requestParameters.bucketName":"^pfa-data-"},"Normal application access; only the correlation alerts"),
+ (100121,"bucket_public","S3 bucket made public by policy",13,"T1530","Collection",{"eventName":"^PutBucketPolicy$"},"Intentional static website"),
+ (100122,"iam_privesc","IAM policy or group change (possible escalation)",10,"T1098.003","Privilege Escalation",{"eventName":"^(PutUserPolicy|PutRolePolicy|PutGroupPolicy|CreatePolicyVersion|SetDefaultPolicyVersion|AddUserToGroup|AttachGroupPolicy)$"},"IaC deployment"),
+ (100123,"attack_tool","API call from an offensive tool user agent",12,"T1078.004","Initial Access",{"userAgent":"(?i)(pacu|kali)"},"Authorised testing from Kali"),
+]
+CORRELATION += [
+ (100205,"Bulk download from the data bucket (possible exfiltration)",12,"T1530",100120,20,120,"Backup job"),
+ (100206,"Bulk secret retrieval",11,"T1555.006",100114,10,120,"Application start-up"),
+]
+# Full-event regex used in addition to the fields above
+SPECIAL = {"sg_open": r"0\.0\.0\.0/0", "bucket_public": r'(Principal|AWS)\\?"\s*:\s*\\?"\*'}
+# Produced by the SOAR script: (id, anomaly name, title, level, technique, false positive)
+ANOMALY = [
+ (100401,"unusual_country","Activity from an unusual country",11,"T1078.004","Travel or VPN"),
+ (100402,"impossible_travel","Impossible travel for one identity",13,"T1078.004","VPN exit change"),
+ (100403,"instance_creds_external","EC2 role credentials used outside the instance",14,"T1552.005","Instance public IP changed and not declared"),
+]

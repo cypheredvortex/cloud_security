@@ -113,6 +113,39 @@
     <description>PFA: Security group opened</description>
     <mitre><id>T1686.001</id></mitre>
   </rule>
+  <rule id="100119" level="3">
+    <if_sid>80202</if_sid>
+    <field name="aws.eventName" type="pcre2">^ConsoleLogin$</field>
+    <field name="aws.responseElements.ConsoleLogin" type="pcre2">^Success$</field>
+    <description>PFA: Successful console login</description>
+    <mitre><id>T1078.004</id></mitre>
+  </rule>
+  <rule id="100120" level="3">
+    <if_sid>80202</if_sid>
+    <field name="aws.eventName" type="pcre2">^GetObject$</field>
+    <field name="aws.requestParameters.bucketName" type="pcre2">^pfa-data-</field>
+    <description>PFA: Object read from the monitored data bucket</description>
+    <mitre><id>T1530</id></mitre>
+  </rule>
+  <rule id="100121" level="13">
+    <if_sid>80202</if_sid>
+    <field name="aws.eventName" type="pcre2">^PutBucketPolicy$</field>
+    <regex type="pcre2">(Principal|AWS)\\?"\s*:\s*\\?"\*</regex>
+    <description>PFA: S3 bucket made public by policy</description>
+    <mitre><id>T1530</id></mitre>
+  </rule>
+  <rule id="100122" level="10">
+    <if_sid>80202</if_sid>
+    <field name="aws.eventName" type="pcre2">^(PutUserPolicy|PutRolePolicy|PutGroupPolicy|CreatePolicyVersion|SetDefaultPolicyVersion|AddUserToGroup|AttachGroupPolicy)$</field>
+    <description>PFA: IAM policy or group change (possible escalation)</description>
+    <mitre><id>T1098.003</id></mitre>
+  </rule>
+  <rule id="100123" level="12">
+    <if_sid>80202</if_sid>
+    <field name="aws.userAgent" type="pcre2">(?i)(pacu|kali)</field>
+    <description>PFA: API call from an offensive tool user agent</description>
+    <mitre><id>T1078.004</id></mitre>
+  </rule>
   <rule id="100201" level="12" frequency="5" timeframe="300">
     <if_matched_sid>100103</if_matched_sid>
     <same_field>aws.sourceIPAddress</same_field>
@@ -136,6 +169,38 @@
     <same_field>aws.sourceIPAddress</same_field>
     <description>PFA: Mass instance creation (possible mining)</description>
     <mitre><id>T1496.001</id></mitre>
+  </rule>
+  <rule id="100205" level="12" frequency="20" timeframe="120">
+    <if_matched_sid>100120</if_matched_sid>
+    <same_field>aws.sourceIPAddress</same_field>
+    <description>PFA: Bulk download from the data bucket (possible exfiltration)</description>
+    <mitre><id>T1530</id></mitre>
+  </rule>
+  <rule id="100206" level="11" frequency="10" timeframe="120">
+    <if_matched_sid>100114</if_matched_sid>
+    <same_field>aws.sourceIPAddress</same_field>
+    <description>PFA: Bulk secret retrieval</description>
+    <mitre><id>T1555.006</id></mitre>
+  </rule>
+</group>
+<group name="pfa,anomaly,">
+  <rule id="100401" level="11">
+    <decoded_as>json</decoded_as>
+    <field name="pfa_anomaly">^unusual_country$</field>
+    <description>PFA: Activity from an unusual country</description>
+    <mitre><id>T1078.004</id></mitre>
+  </rule>
+  <rule id="100402" level="13">
+    <decoded_as>json</decoded_as>
+    <field name="pfa_anomaly">^impossible_travel$</field>
+    <description>PFA: Impossible travel for one identity</description>
+    <mitre><id>T1078.004</id></mitre>
+  </rule>
+  <rule id="100403" level="14">
+    <decoded_as>json</decoded_as>
+    <field name="pfa_anomaly">^instance_creds_external$</field>
+    <description>PFA: EC2 role credentials used outside the instance</description>
+    <mitre><id>T1552.005</id></mitre>
   </rule>
 </group>
 <group name="pfa,host,">

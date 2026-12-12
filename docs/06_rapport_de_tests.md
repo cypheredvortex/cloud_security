@@ -27,3 +27,17 @@ Laisser tourner une période d'usage normal (ex. 2 h), puis compter :
 | PB2 | | | |
 | PB3 | | | |
 | PB4 | | | |
+
+## Couverture des scénarios demandés
+| Scénario | Test | Règle attendue |
+|---|---|---|
+| Vol de clés ou d'identifiants | Stratus ec2-steal-instance-credentials | 100403 |
+| Énumération IAM | run.sh | 100202 |
+| Exfiltration S3 | run.sh (30 téléchargements) | 100205 |
+| Cryptominer | host_tests.sh miner | 100302 |
+| Évasion de conteneur | host_tests.sh escape | 100303 |
+| Brute force SSH | ssh_bruteforce.sh | 100301 |
+| Pays inhabituel / impossible travel | Connexion console via VPN, depuis deux pays | 100401, 100402 |
+
+## Indicateurs à calculer
+Taux de détection ; délai moyen ; faux positifs par jour ; délai entre alerte et action.

@@ -1,0 +1,13 @@
+# Deliberately vulnerable workload. Lab only. Apply, test, then delete.
+apiVersion: v1
+kind: Pod
+metadata: { name: pfa-vulnerable }
+spec:
+  hostPID: true
+  containers:
+    - name: c
+      image: busybox
+      command: ["sleep", "3600"]
+      securityContext: { privileged: true }
+      volumeMounts: [{ name: host, mountPath: /host, readOnly: true }]
+  volumes: [{ name: host, hostPath: { path: / } }]

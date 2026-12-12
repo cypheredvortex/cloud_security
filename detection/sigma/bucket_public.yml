@@ -1,0 +1,17 @@
+title: S3 bucket made public by policy
+id: e1ebd143-e487-590d-9aec-746b0abebb6f
+status: experimental
+description: S3 bucket made public by policy (AWS CloudTrail)
+tags:
+    - attack.t1530
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^PutBucketPolicy$'
+        requestParameters|contains: '"*"'
+    condition: selection
+falsepositives:
+    - Intentional static website
+level: critical
