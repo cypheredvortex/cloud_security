@@ -1,0 +1,16 @@
+title: S3 public access block removed
+id: af05e762-ddb1-55c9-8ebe-ba416f09d711
+status: experimental
+description: S3 public access block removed (AWS CloudTrail)
+tags:
+    - attack.t1530
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(DeleteBucketPublicAccessBlock|DeleteAccountPublicAccessBlock)$'
+    condition: selection
+falsepositives:
+    - Static website setup
+level: high

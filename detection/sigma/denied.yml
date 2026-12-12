@@ -1,0 +1,16 @@
+title: API access denied
+id: 82036335-f907-5b2f-a9a0-17f353f6152c
+status: experimental
+description: API access denied (AWS CloudTrail)
+tags:
+    - attack.t1526
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        errorCode|re: '^(AccessDenied|UnauthorizedOperation|Client\.UnauthorizedOperation)$'
+    condition: selection
+falsepositives:
+    - Missing permission in an application
+level: low

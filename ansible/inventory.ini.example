@@ -1,0 +1,8 @@
+[manager]
+MANAGER_IP
+
+[target]
+TARGET_IP
+
+[all:vars]
+ansible_user=ubuntu

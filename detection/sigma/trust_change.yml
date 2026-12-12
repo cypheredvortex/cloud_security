@@ -1,0 +1,16 @@
+title: IAM role trust policy modified
+id: 2cbcb08a-348e-56ee-864b-0e1610d7872c
+status: experimental
+description: IAM role trust policy modified (AWS CloudTrail)
+tags:
+    - attack.t1098.003
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^UpdateAssumeRolePolicy$'
+    condition: selection
+falsepositives:
+    - IaC deployment
+level: medium

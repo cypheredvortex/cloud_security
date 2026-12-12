@@ -1,0 +1,16 @@
+title: EC2 instance launched
+id: b3806b11-f714-568d-a249-edb5516b9a35
+status: experimental
+description: EC2 instance launched (AWS CloudTrail)
+tags:
+    - attack.t1578.002
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^RunInstances$'
+    condition: selection
+falsepositives:
+    - Normal deployment; only the correlation alerts
+level: low

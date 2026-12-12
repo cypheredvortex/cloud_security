@@ -1,0 +1,17 @@
+title: AdministratorAccess attached
+id: 9217b98c-ff3d-55dd-b0aa-819714cd226e
+status: experimental
+description: AdministratorAccess attached (AWS CloudTrail)
+tags:
+    - attack.t1098.003
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^Attach(User|Role|Group)Policy$'
+        requestParameters.policyArn|re: 'AdministratorAccess$'
+    condition: selection
+falsepositives:
+    - Approved admin provisioning
+level: critical

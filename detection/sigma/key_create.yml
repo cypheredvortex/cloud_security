@@ -1,0 +1,16 @@
+title: IAM access key or login profile created
+id: 50c4b46c-340d-58a4-a4f0-ad8ed228f798
+status: experimental
+description: IAM access key or login profile created (AWS CloudTrail)
+tags:
+    - attack.t1098.001
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(CreateAccessKey|CreateLoginProfile|UpdateLoginProfile)$'
+    condition: selection
+falsepositives:
+    - Planned key rotation
+level: medium

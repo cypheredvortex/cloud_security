@@ -1,0 +1,16 @@
+title: Discovery API call
+id: a85e4af5-84c8-5618-9e3e-0e6c29b8ddaa
+status: experimental
+description: Discovery API call (AWS CloudTrail)
+tags:
+    - attack.t1580
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(ListUsers|ListRoles|ListBuckets|DescribeInstances|GetAccountAuthorizationDetails)$'
+    condition: selection
+falsepositives:
+    - Normal console browsing; only the correlation alerts
+level: low

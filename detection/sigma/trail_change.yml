@@ -1,0 +1,16 @@
+title: CloudTrail configuration changed
+id: 08b2ee0c-be30-5aa8-b184-346b75cd1808
+status: experimental
+description: CloudTrail configuration changed (AWS CloudTrail)
+tags:
+    - attack.t1685.002
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(UpdateTrail|PutEventSelectors)$'
+    condition: selection
+falsepositives:
+    - Planned IaC change
+level: medium

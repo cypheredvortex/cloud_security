@@ -1,0 +1,18 @@
+title: Console login without MFA
+id: 8d53556a-619b-560a-9693-c229e6ba736c
+status: experimental
+description: Console login without MFA (AWS CloudTrail)
+tags:
+    - attack.t1078.004
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^ConsoleLogin$'
+        additionalEventData.MFAUsed|re: '^No$'
+        responseElements.ConsoleLogin|re: '^Success$'
+    condition: selection
+falsepositives:
+    - SSO logins report MFAUsed=No
+level: medium

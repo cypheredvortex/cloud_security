@@ -1,0 +1,86 @@
+- name: Wazuh all-in-one (manager, indexer, dashboard)
+  hosts: manager
+  become: true
+  vars_files: [secrets.yml]
+  tasks:
+    - apt: { name: [curl, python3-boto3], update_cache: true }
+    - get_url: { url: "https://packages.wazuh.com/4.14/wazuh-install.sh", dest: /root/wazuh-install.sh, mode: "0700" }
+    - command: bash /root/wazuh-install.sh -a
+      args: { chdir: /root, creates: /var/ossec/bin/wazuh-control }
+    - blockinfile:
+        path: /var/ossec/etc/ossec.conf
+        marker: "<!-- {mark} PFA -->"
+        block: |
+          <ossec_config>
+            <wodle name="aws-s3">
+              <disabled>no</disabled>
+              <interval>2m</interval>
+              <run_on_start>yes</run_on_start>
+              <skip_on_error>yes</skip_on_error>
+              <bucket type="cloudtrail">
+                <name>{{ logs_bucket }}</name>
+                <regions>{{ aws_region }},us-east-1</regions>
+              </bucket>
+              <bucket type="vpcflow">
+                <name>{{ logs_bucket }}</name>
+                <regions>{{ aws_region }}</regions>
+              </bucket>
+            </wodle>
+            <integration>
+              <name>custom-soar</name>
+              <group>pfa,</group>
+              <alert_format>json</alert_format>
+            </integration>
+          </ossec_config>
+    - copy: { src: ../detection/wazuh/pfa_rules.xml, dest: /var/ossec/etc/rules/pfa_rules.xml, owner: wazuh, group: wazuh, mode: "0660" }
+    - copy: { src: ../response/custom-soar.py, dest: /var/ossec/integrations/custom-soar, owner: root, group: wazuh, mode: "0750" }
+    - copy:
+        dest: /var/ossec/etc/pfa_soar.json
+        owner: root
+        group: wazuh
+        mode: "0640"
+        content: "{{ {'region': aws_region, 'quarantine_sg': quarantine_sg, 'telegram_token': telegram_token, 'telegram_chat_id': telegram_chat_id, 'abuseipdb_key': abuseipdb_key, 'thehive_url': thehive_url, 'thehive_key': thehive_key, 'dry_run': response_dry_run, 'protected_users': ['pfa-admin']} | to_json }}"
+    - service: { name: wazuh-manager, state: restarted }
+
+- name: Target (k3s, Falco, Wazuh agent)
+  hosts: target
+  become: true
+  vars_files: [secrets.yml]
+  tasks:
+    - apt: { name: [curl, gnupg], update_cache: true }
+    - shell: |
+        set -e
+        curl -s https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --dearmor -o /usr/share/keyrings/wazuh.gpg
+        echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" > /etc/apt/sources.list.d/wazuh.list
+        curl -s https://falco.org/repo/falcosecurity-packages.asc | gpg --dearmor -o /usr/share/keyrings/falco.gpg
+        echo "deb [signed-by=/usr/share/keyrings/falco.gpg] https://download.falco.org/packages/deb stable main" > /etc/apt/sources.list.d/falco.list
+        apt-get update
+      args: { creates: /etc/apt/sources.list.d/falco.list }
+    # The agent must not be newer than the manager.
+    - apt: { name: wazuh-agent }
+      environment: { WAZUH_MANAGER: "{{ manager_private_ip }}" }
+    - apt: { name: falco }
+      environment: { FALCO_FRONTEND: noninteractive, FALCO_DRIVER_CHOICE: modern_ebpf }
+    - copy:
+        dest: /etc/falco/config.d/pfa.yaml
+        content: |
+          json_output: true
+          file_output:
+            enabled: true
+            keep_alive: false
+            filename: /var/log/falco_events.json
+    - copy: { src: ../detection/falco/pfa_falco.yaml, dest: /etc/falco/rules.d/pfa_falco.yaml }
+    - blockinfile:
+        path: /var/ossec/etc/ossec.conf
+        marker: "<!-- {mark} PFA -->"
+        block: |
+          <ossec_config>
+            <localfile>
+              <log_format>json</log_format>
+              <location>/var/log/falco_events.json</location>
+            </localfile>
+          </ossec_config>
+    - service: { name: falco-modern-bpf, state: restarted, enabled: true }
+    - service: { name: wazuh-agent, state: restarted, enabled: true }
+    - shell: curl -sfL https://get.k3s.io | sh -
+      args: { creates: /usr/local/bin/k3s }

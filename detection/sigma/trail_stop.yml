@@ -1,0 +1,16 @@
+title: CloudTrail stopped or deleted
+id: 2f155a6b-9b1a-5208-8152-b75628e4106a
+status: experimental
+description: CloudTrail stopped or deleted (AWS CloudTrail)
+tags:
+    - attack.t1685.002
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(StopLogging|DeleteTrail)$'
+    condition: selection
+falsepositives:
+    - terraform destroy
+level: critical

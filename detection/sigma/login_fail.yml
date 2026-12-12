@@ -1,0 +1,17 @@
+title: Failed console login
+id: 97316b94-5279-51f7-8b99-62c6755bf6ed
+status: experimental
+description: Failed console login (AWS CloudTrail)
+tags:
+    - attack.t1110.001
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^ConsoleLogin$'
+        responseElements.ConsoleLogin|re: '^Failure$'
+    condition: selection
+falsepositives:
+    - Mistyped password
+level: low

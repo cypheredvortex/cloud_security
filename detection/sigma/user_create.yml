@@ -1,0 +1,16 @@
+title: IAM user created
+id: 4485dc06-adcf-5f5d-813b-66f4b6ccbc64
+status: experimental
+description: IAM user created (AWS CloudTrail)
+tags:
+    - attack.t1136.003
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^CreateUser$'
+    condition: selection
+falsepositives:
+    - Onboarding
+level: medium

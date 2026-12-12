@@ -1,0 +1,16 @@
+title: VPC Flow Logs deleted
+id: 8529036f-7736-5631-be25-314dab8ed2de
+status: experimental
+description: VPC Flow Logs deleted (AWS CloudTrail)
+tags:
+    - attack.t1685.002
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^DeleteFlowLogs$'
+    condition: selection
+falsepositives:
+    - terraform destroy
+level: high

@@ -1,0 +1,16 @@
+title: Snapshot or AMI permissions modified
+id: 05f20062-4cf0-5c07-8276-9eed122c3071
+status: experimental
+description: Snapshot or AMI permissions modified (AWS CloudTrail)
+tags:
+    - attack.t1537
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(ModifySnapshotAttribute|ModifyImageAttribute|ModifyDBSnapshotAttribute)$'
+    condition: selection
+falsepositives:
+    - Cross-account backup
+level: high

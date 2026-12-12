@@ -1,0 +1,16 @@
+title: S3 bucket policy or ACL changed
+id: 23e4851a-9eff-58bd-ac51-b06c79c4b839
+status: experimental
+description: S3 bucket policy or ACL changed (AWS CloudTrail)
+tags:
+    - attack.t1530
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^(PutBucketPolicy|PutBucketAcl)$'
+    condition: selection
+falsepositives:
+    - IaC deployment
+level: medium

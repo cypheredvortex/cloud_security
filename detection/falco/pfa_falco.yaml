@@ -1,0 +1,13 @@
+- rule: PFA Cryptominer Process
+  desc: Known miner process name or stratum protocol in command line
+  condition: evt.type in (execve, execveat) and (proc.name in (xmrig, minerd, cgminer) or proc.cmdline contains "stratum+tcp")
+  output: Miner process (proc=%proc.name cmd=%proc.cmdline user=%user.name container=%container.id)
+  priority: CRITICAL
+  tags: [pfa, T1496.001]
+
+- rule: PFA Container Host Access
+  desc: A containerised process enters host namespaces or reads the host filesystem mount
+  condition: evt.type in (execve, execveat) and container.id != host and (proc.name = nsenter or proc.cmdline contains "/host/etc")
+  output: Possible container escape (cmd=%proc.cmdline container=%container.id image=%container.image.repository)
+  priority: CRITICAL
+  tags: [pfa, T1611]

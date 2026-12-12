@@ -1,0 +1,8 @@
+*.tfstate*
+.terraform/
+terraform.tfvars
+ansible/inventory.ini
+ansible/secrets.yml
+*.pem
+*.tar
+__pycache__/

@@ -1,0 +1,17 @@
+title: Security group opened
+id: fea5e4ec-5c2b-54f2-8e36-e5e26d0595f4
+status: experimental
+description: Security group opened (AWS CloudTrail)
+tags:
+    - attack.t1686.001
+logsource:
+    product: aws
+    service: cloudtrail
+detection:
+    selection:
+        eventName|re: '^AuthorizeSecurityGroupIngress$'
+        requestParameters|contains: '0.0.0.0/0'
+    condition: selection
+falsepositives:
+    - Public web server
+level: medium
