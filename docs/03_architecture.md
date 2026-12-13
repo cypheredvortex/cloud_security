@@ -5,7 +5,7 @@
 flowchart TB
   A[Analyste<br/>IP admin /32]
   subgraph VPC["VPC 10.20.0.0/16 — sous-réseau public 10.20.1.0/24"]
-    M["pfa-manager (t3.large)<br/>Wazuh, Prometheus, Grafana"]
+    M["pfa-manager (c6i.xlarge)<br/>Wazuh, Prometheus, Grafana"]
     T["pfa-target (t3.small)<br/>k3s, Falco, Suricata, agent"]
     S["pfa-soar (t3.xlarge, optionnel)<br/>TheHive"]
   end
@@ -16,8 +16,9 @@ flowchart TB
   M -->|9100| T
   M -->|443| S
   CT[CloudTrail] --> B[(S3 logs)]
-  FL[VPC Flow Logs] --> B
+  FL[VPC Flow Logs] --> F[(S3 Flow Logs)]
   B -->|module aws-s3| M
+  F -->|module aws-s3| M
   M -->|boto3| API[API AWS]
   M --> TG[Telegram]
   M --> TI[AbuseIPDB, OTX]
@@ -42,7 +43,7 @@ sequenceDiagram
 | Couche | Composants |
 |---|---|
 | Supervisée | 2 à 3 EC2, k3s, S3, DynamoDB, IAM, VPC |
-| Collecte | CloudTrail multi-région (gestion, et données du bucket surveillé), VPC Flow Logs, agent Wazuh, Falco, Suricata |
+| Collecte | CloudTrail multi-région (gestion, objets du bucket du laboratoire et données de la table DynamoDB), VPC Flow Logs, agent Wazuh, journal k3s, Falco, Suricata |
 | Stockage | Wazuh indexer (OpenSearch) ; S3 avec expiration à 30 jours |
 | Analyse | Règles Wazuh et Sigma, corrélation, détecteur comportemental, Isolation Forest, AbuseIPDB, OTX |
 | Alerte et réponse | Dashboards Wazuh, Grafana, tickets, TheHive, Telegram, boto3 |
@@ -56,5 +57,11 @@ sequenceDiagram
 | Ticket local et TheHive optionnel | La chaîne fonctionne sans troisième VM | Deux modes à connaître |
 | Rôle d'instance, IMDSv2 | Aucune clé sur le serveur | — |
 
+Le manager utilise 4 vCPU, 8 Gio de mémoire et 50 Gio de disque pour le déploiement Wazuh mono-nœud. [Dimensionnement Wazuh](https://documentation.wazuh.com/current/quickstart.html)
+
 ## Sécurité de la plateforme
-Entrées limitées à l'IP d'administration ; disques chiffrés ; secrets hors Git. Limites : IP publiques, permissions de réponse larges, état Terraform local, certificats auto-signés.
+Les accès administratifs sont limités à un IPv4 /32. Les disques sont chiffrés. Le rôle de collecte lit les deux buckets de journaux. Une politique de confinement optionnelle limite les écritures au trail, aux buckets et à l'identité déclarés et à l'instance cible. Le budget signale les coûts. L'état Terraform est local et les composants Wazuh installent des certificats propres au laboratoire.
+
+Les buckets de logs expirent après 30 jours. Le tableau d'inventaire affiche les événements indexés en tant qu'alertes, dont la règle de télémétrie CloudTrail 100100. Sur le nœud de 50 Gio, mesurer le volume journalier et la taille des index avant de fixer une politique ISM. La recette vérifie ensuite cette politique sur l'indexeur et la rotation locale des journaux.
+
+La séparation des buckets évite qu'une politique appliquée par la livraison VPC Flow Logs écrase celle de CloudTrail. [Documentation AWS sur la livraison S3 de VPC Flow Logs](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-s3-permissions.html)

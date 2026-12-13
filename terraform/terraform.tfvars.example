@@ -1,2 +1,4 @@
 admin_cidr  = "X.X.X.X/32"
 alert_email = "you@example.com"
+# Set to true only when validating containment on the managed lab resources.
+# enable_containment = true

@@ -1,43 +1,49 @@
-# Rapport de tests d'attaque
-> À compléter avec VOS mesures. Ne rien inventer : `attacks/measure.py` génère le tableau.
+# Rapport de validation de la détection
 
-## Protocole
-Compte AWS dédié ; émulation Stratus Red Team (`run.sh`) et simulations hôte ; délai = alerte moins heure de détonation (préparation comprise, donc majorant) ; fenêtre de 20 min.
+## Résultats locaux
 
-## Résultats cloud
-_(coller la sortie de measure.py)_
+Les tests Python vérifient les règles de sélection, les cibles autorisées, la géolocalisation avec données fournies et la génération d'un ticket sans action AWS. Les quatre appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
 
-## Résultats hôte et conteneur
-| Scénario | Règle | Détecté | Délai | Observation |
-|---|---|---|---|---|
-| Brute force SSH | 100301 | | | |
-| Processus xmrig simulé | 100302 | | | |
-| Pod avec montage hôte | 100303 | | | |
-
-## Faux positifs
-Laisser tourner une période d'usage normal (ex. 2 h), puis compter :
-| Règle | Alertes | Vrais | Faux | Cause | Ajustement |
-|---|---|---|---|---|---|
-| | | | | | |
-
-## Démonstration de réponse
-| Playbook | Résultat en simulation | Résultat réel | Capture |
-|---|---|---|---|
-| PB1 | | | |
-| PB2 | | | |
-| PB3 | | | |
-| PB4 | | | |
-
-## Couverture des scénarios demandés
-| Scénario | Test | Règle attendue |
+| Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|
-| Vol de clés ou d'identifiants | Stratus ec2-steal-instance-credentials | 100403 |
-| Énumération IAM | run.sh | 100202 |
-| Exfiltration S3 | run.sh (30 téléchargements) | 100205 |
-| Cryptominer | host_tests.sh miner | 100302 |
-| Évasion de conteneur | host_tests.sh escape | 100303 |
-| Brute force SSH | ssh_bruteforce.sh | 100301 |
-| Pays inhabituel / impossible travel | Connexion console via VPN, depuis deux pays | 100401, 100402 |
+| Arrêt d'un trail | T1685.002 | Règle 100104 |
+| Attachement d'une politique administrateur | T1098.003 | Règle 100109 |
+| Énumération IAM et ressources | T1580 | Événement unitaire 100115 |
+| Accès aux objets du bucket du laboratoire | T1530 | Règle unitaire 100120 et corrélation 100205 au 20e événement |
+| Processus de minage signalé par Falco | T1496.001 | Règle 100302 |
+| Accès hôte signalé par Falco | T1611 | Règle 100303 |
+| Déplacement impossible | T1078.004 | Règle 100402 |
+| Lecture d'un autre bucket, lecture DynamoDB | — | Télémétrie 100100, hors file de réponse |
 
-## Indicateurs à calculer
-Taux de détection ; délai moyen ; faux positifs par jour ; délai entre alerte et action.
+Les horodatages de ces entrées synthétiques ne mesurent pas le transport CloudTrail, l'ingestion, la latence de la plateforme ou le taux de faux positifs.
+
+## Protocole de recette AWS
+
+1. Identifier le compte du laboratoire, la version des composants, la région et les sources effectivement visibles dans Wazuh. Vérifier les métriques Prometheus dans Grafana.
+2. Pour chaque essai autorisé, relever le début UTC, la technique, l'identité ou l'agent et l'identifiant d'événement si disponible. Conserver une fenêtre de 20 minutes par essai et documenter les résultats tardifs.
+3. Exporter les alertes Wazuh. Confirmer le rapprochement via `eventID` ou l'identifiant de l'alerte après inspection. Prévoir une fenêtre d'activité normale avec des horodatages distincts. Qualifier chaque alerte PFA de niveau 10 ou plus comme vrai ou faux positif.
+4. Pour PB1 à PB4, relever l'heure d'alerte, le ticket, l'heure et le résultat de la réponse. Dans un déploiement disposant des droits de confinement, confirmer l'état réel de la ressource après l'action et après la reprise.
+
+Le CSV de scénarios contient `scenario,technique,start_utc,expected_rule,event_id,alert_id,agent_name`. Les quatre premières colonnes sont obligatoires. Le CSV de qualification contient `alert_id,verdict`, avec le verdict `tp` ou `fp`.
+
+```bash
+python attacks/measure.py results.csv alerts.json \
+  --baseline-start 2026-12-01T09:00:00Z --baseline-end 2026-12-01T11:00:00Z \
+  --baseline-labels qualification.csv
+```
+
+Une correspondance par règle et fenêtre seule reste à qualifier. Le taux publié porte sur les détections confirmées. Le taux de faux positifs par jour nécessite la qualification de toutes les alertes observées durant la période normale.
+
+## Mesures à relever
+
+| Scénario | Technique | Alerte attendue | Résultat AWS | Délai |
+|---|---|---|---|---|
+| Utilisation d'identifiants d'instance hors de leur origine habituelle | T1552.005 | 100403 | À mesurer | — |
+| Énumération répétée | T1580 | 100202 | À mesurer | — |
+| Collecte d'objets S3 | T1530 | 100205 | À mesurer | — |
+| Signal Falco de cryptominage | T1496.001 | 100302 | À mesurer | — |
+| Signal Falco d'accès hôte | T1611 | 100303 | À mesurer | — |
+| Échecs SSH répétés | T1110.001 | 100301 | À mesurer | — |
+| Altération de la journalisation | T1685.002 | 100104 | À mesurer | — |
+
+Éléments à annexer à la recette finale. Export horodaté, tableau de délais, activité normale qualifiée, et preuves de notification, de ticket et de confinement pour les playbooks retenus.

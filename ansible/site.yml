@@ -7,7 +7,24 @@
     - get_url: { url: "https://packages.wazuh.com/4.14/wazuh-install.sh", dest: /root/wazuh-install.sh, mode: "0700" }
     - command: bash /root/wazuh-install.sh -a
       args: { chdir: /root, creates: /var/ossec/bin/wazuh-control }
-    - file: { path: /var/ossec/logs/pfa_anomaly.json, state: touch, owner: wazuh, group: wazuh, mode: "0660" }
+    - command: dpkg-query -W "-f=${Version}" wazuh-manager
+      register: manager_package
+      changed_when: false
+    - file:
+        path: /var/ossec/logs/pfa_anomaly.json
+        state: touch
+        owner: wazuh
+        group: wazuh
+        mode: "0660"
+        access_time: preserve
+        modification_time: preserve
+    - file:
+        path: "/var/ossec/logs/{{ item }}"
+        state: directory
+        owner: root
+        group: wazuh
+        mode: "0770"
+      loop: [pfa_tickets, pfa_state]
     - blockinfile:
         path: /var/ossec/etc/ossec.conf
         marker: "<!-- {mark} PFA -->"
@@ -20,10 +37,11 @@
               <skip_on_error>yes</skip_on_error>
               <bucket type="cloudtrail">
                 <name>{{ logs_bucket }}</name>
-                <regions>{{ aws_region }},us-east-1</regions>
+                <aws_account_id>{{ aws_account_id }}</aws_account_id>
               </bucket>
               <bucket type="vpcflow">
-                <name>{{ logs_bucket }}</name>
+                <name>{{ flow_logs_bucket }}</name>
+                <aws_account_id>{{ aws_account_id }}</aws_account_id>
                 <regions>{{ aws_region }}</regions>
               </bucket>
             </wodle>
@@ -33,7 +51,7 @@
             </localfile>
             <integration>
               <name>custom-soar</name>
-              <group>pfa,</group>
+              <group>pfa,aws_cloudtrail,</group>
               <alert_format>json</alert_format>
             </integration>
           </ossec_config>
@@ -44,7 +62,30 @@
         owner: root
         group: wazuh
         mode: "0640"
-        content: "{{ {'region': aws_region, 'quarantine_sg': quarantine_sg, 'telegram_token': telegram_token, 'telegram_chat_id': telegram_chat_id, 'abuseipdb_key': abuseipdb_key, 'otx_key': otx_key, 'allowed_countries': allowed_countries, 'lab_ips': groups['manager'] + groups['target'], 'thehive_verify_tls': thehive_verify_tls, 'thehive_url': thehive_url, 'thehive_key': thehive_key, 'dry_run': response_dry_run, 'protected_users': ['pfa-admin']} | to_json }}"
+        content: |
+          {{ {
+            'region': aws_region,
+            'telegram_token': telegram_token,
+            'telegram_chat_id': telegram_chat_id,
+            'abuseipdb_key': abuseipdb_key,
+            'otx_key': otx_key,
+            'geolocation_enabled': geolocation_enabled,
+            'allowed_countries': allowed_countries,
+            'lab_ips': groups['manager'] + groups['target'] + trusted_egress_ips,
+            'thehive_verify_tls': thehive_verify_tls,
+            'thehive_url': thehive_url,
+            'thehive_key': thehive_key,
+            'dry_run': response_dry_run,
+            'managed_user': 'pfa-dev',
+            'managed_buckets': [data_bucket, exposed_bucket] | reject('equalto', '') | list,
+            'trail_name': trail_name,
+            'target_private_ip': target_private_ip,
+            'target_instance_id': target_instance_id,
+            'quarantine_sg': quarantine_sg
+          } | to_nice_json }}
+      no_log: true
+    - command: /var/ossec/bin/wazuh-analysisd -t
+      changed_when: false
     - service: { name: wazuh-manager, state: restarted }
 
 - name: Target (k3s, Falco, Wazuh agent)
@@ -54,16 +95,20 @@
   tasks:
     - apt: { name: [curl, gnupg], update_cache: true }
     - shell: |
-        set -e
-        curl -s https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --dearmor -o /usr/share/keyrings/wazuh.gpg
+        set -euo pipefail
+        curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg
         echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" > /etc/apt/sources.list.d/wazuh.list
-        curl -s https://falco.org/repo/falcosecurity-packages.asc | gpg --dearmor -o /usr/share/keyrings/falco.gpg
+        curl -fsSL https://falco.org/repo/falcosecurity-packages.asc | gpg --batch --yes --dearmor -o /usr/share/keyrings/falco.gpg
         echo "deb [signed-by=/usr/share/keyrings/falco.gpg] https://download.falco.org/packages/deb stable main" > /etc/apt/sources.list.d/falco.list
         apt-get update
-      args: { creates: /etc/apt/sources.list.d/falco.list }
+      args: { creates: /etc/apt/sources.list.d/falco.list, executable: /bin/bash }
     # The agent must not be newer than the manager.
-    - apt: { name: wazuh-agent }
+    - apt:
+        name: "wazuh-agent={{ hostvars[groups['manager'][0]].manager_package.stdout }}"
+        allow_downgrade: true
+        allow_change_held_packages: true
       environment: { WAZUH_MANAGER: "{{ manager_private_ip }}" }
+    - dpkg_selections: { name: wazuh-agent, selection: hold }
     - apt: { name: falco }
       environment: { FALCO_FRONTEND: noninteractive, FALCO_DRIVER_CHOICE: modern_ebpf }
     - copy:
@@ -76,6 +121,11 @@
             filename: /var/log/falco_events.json
     - copy: { src: ../detection/falco/pfa_falco.yaml, dest: /etc/falco/rules.d/pfa_falco.yaml }
     - apt: { name: [suricata, prometheus-node-exporter] }
+    - service: { name: prometheus-node-exporter, state: started, enabled: true }
+    - shell: |
+        set -euo pipefail
+        curl -fsSL https://get.k3s.io | sh -
+      args: { creates: /usr/local/bin/k3s, executable: /bin/bash }
     - replace: { path: /etc/suricata/suricata.yaml, regexp: 'interface: eth0', replace: "interface: {{ ansible_default_ipv4.interface }}" }
     - command: suricata-update
     - service: { name: suricata, state: restarted, enabled: true }
@@ -92,8 +142,13 @@
               <log_format>json</log_format>
               <location>/var/log/falco_events.json</location>
             </localfile>
+            <localfile>
+              <log_format>journald</log_format>
+              <location>journald</location>
+              <filter field="_SYSTEMD_UNIT">^k3s\.service$</filter>
+            </localfile>
           </ossec_config>
+    - command: /var/ossec/bin/wazuh-logcollector -t
+      changed_when: false
     - service: { name: falco-modern-bpf, state: restarted, enabled: true }
     - service: { name: wazuh-agent, state: restarted, enabled: true }
-    - shell: curl -sfL https://get.k3s.io | sh -
-      args: { creates: /usr/local/bin/k3s }

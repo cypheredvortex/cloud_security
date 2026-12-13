@@ -29,7 +29,7 @@ CORRELATION = [
 ]
 
 CLOUDTRAIL += [
- (100119,"login_ok","Successful console login",3,"T1078.004","Initial Access",{"eventName":"^ConsoleLogin$","responseElements.ConsoleLogin":"^Success$"},"Normal logins; feeds anomaly detection"),
+ (100119,"login_ok","Successful console login",4,"T1078.004","Initial Access",{"eventName":"^ConsoleLogin$","responseElements.ConsoleLogin":"^Success$"},"Normal logins; feeds anomaly detection"),
  (100120,"data_read","Object read from the monitored data bucket",3,"T1530","Collection",{"eventName":"^GetObject$","requestParameters.bucketName":"^pfa-data-"},"Normal application access; only the correlation alerts"),
  (100121,"bucket_public","S3 bucket made public by policy",13,"T1530","Collection",{"eventName":"^PutBucketPolicy$"},"Intentional static website"),
  (100122,"iam_privesc","IAM policy or group change (possible escalation)",10,"T1098.003","Privilege Escalation",{"eventName":"^(PutUserPolicy|PutRolePolicy|PutGroupPolicy|CreatePolicyVersion|SetDefaultPolicyVersion|AddUserToGroup|AttachGroupPolicy)$"},"IaC deployment"),

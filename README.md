@@ -2,27 +2,28 @@
 PFA CIR 2026-2027 — Encadrant : Pr. JAADOUNI Hatim
 
 ## Contenu
-`terraform/` infrastructure · `ansible/` déploiement · `detection/` 35 règles (Wazuh, Sigma, Falco, ML) · `dashboards/` · `response/` automatisation · `attacks/` simulations · `tests/` · `docs/` livrables écrits
+`terraform/` infrastructure · `ansible/` déploiement · `detection/` 35 règles documentées · `dashboards/` visualisation · `response/` automatisation · `tests/` vérifications
+
+[Audit des exigences](docs/09_audit_exigences.md) · [Rapport final](docs/RAPPORT_FINAL.md) · [Présentation](docs/SOUTENANCE.html)
 
 ## Coût et sécurité (à lire avant)
-- Les deux VM (t3.large + t3.small) sont **payantes** hors crédits. Vérifiez la page de tarification AWS et lancez `terraform destroy` après chaque séance.
+- Les deux VM (c6i.xlarge + t3.small) génèrent des frais hors crédits. Vérifiez la tarification EC2, des volumes, des adresses publiques et des journaux avant de déployer. Contrôlez les ressources restantes après chaque séance.
 - Utilisez un compte AWS dédié au laboratoire, avec MFA. Ne commitez jamais de secrets.
 
 ## Démarrage (Linux ou WSL)
-Prérequis : Terraform, Ansible, AWS CLI configuré, Stratus Red Team, une clé SSH ed25519.
+Prérequis pour le déploiement. Terraform, Ansible Core 2.13 ou ultérieur, AWS CLI configuré pour le compte du laboratoire et une clé SSH ed25519.
 
 1. `cd terraform && cp terraform.tfvars.example terraform.tfvars` (mettre votre IP /32 et e-mail)
 2. `terraform init && terraform apply`
 3. `cd ../ansible && cp inventory.ini.example inventory.ini && cp secrets.yml.example secrets.yml` puis reporter les `terraform output`
-4. `ansible-playbook -i inventory.ini site.yml`
+4. `ansible-playbook -i inventory.ini site.yml`, puis `ansible-playbook -i inventory.ini monitoring.yml` pour Grafana.
 5. Mot de passe du dashboard : sur le manager, `sudo tar -O -xvf /root/wazuh-install-files.tar wazuh-install-files/wazuh-passwords.txt` puis ouvrir `https://<manager_ip>`
 
 ## Validation (dans cet ordre)
-1. `python -m unittest discover -s tests` (logique, hors ligne)
-2. Sur le manager : `sudo /var/ossec/bin/wazuh-logtest` avec un événement réel, pour vérifier que la règle 1001xx l'emporte sur les règles AWS intégrées
-3. `sudo tail -f /var/ossec/logs/ossec.log` : aucune erreur `aws-s3`
-4. `cd attacks && ./run.sh` ; puis copier `/var/ossec/logs/alerts/alerts.json` depuis le manager et lancer `python measure.py results.csv alerts.json`
-5. Réponse : laisser `response_dry_run: "true"` tant que `/var/ossec/logs/pfa_soar.jsonl` n'est pas vérifié
+1. Depuis la racine, `python -m unittest discover -s tests` et `python tests/check_wazuh.py` avec Docker.
+2. Sur le manager, vérifier la collecte des deux buckets dans `/var/ossec/logs/ossec.log`. Confirmer la visibilité de CloudTrail, des flux VPC, de DynamoDB et des alertes de la cible, puis vérifier les deux hôtes dans Grafana.
+3. Consigner les données de recette avec le [protocole de validation](docs/06_rapport_de_tests.md). Analyser l'export avec `python attacks/measure.py results.csv alerts.json`.
+4. Vérifier la création des tickets et les résultats dans `/var/ossec/logs/pfa_soar.jsonl`. Le confinement réel exige à la fois `enable_containment = true` côté Terraform et `response_dry_run: "false"` côté Ansible.
 
 Les journaux CloudTrail arrivent dans S3 avec plusieurs minutes de délai : attendez avant de conclure à un échec.
 
@@ -30,8 +31,8 @@ Régénérer les règles : modifier `detection/rules.py` puis `python detection/
 
 ## Compléments
 - Dashboards : `./dashboards/import.sh <manager_ip> <mot_de_passe_admin>`
-- Grafana : renseigner `target_private_ip` et `grafana_password`, puis `ansible-playbook -i inventory.ini monitoring.yml` (port 3000)
-- Laboratoire vulnérable : `terraform apply -var enable_vulnerable=true` ; pod : `attacks/k8s_vulnerable.yaml`
+- Grafana utilise `target_private_ip` et `grafana_password` (port 3000).
+- L'enrichissement utilise AbuseIPDB ou OTX quand leurs clés sont configurées. `geolocation_enabled: true` autorise les requêtes HTTPS à ipapi.co pour le pays inhabituel et le déplacement impossible.
 - TheHive (optionnel) : `-var enable_thehive=true`, ajouter le groupe `[soar]`, lancer `thehive.yml`, puis sur l'hôte `cd /opt/strangebee/testing && bash scripts/init.sh && docker compose up -d`. Créer une clé API et renseigner `thehive_url`, `thehive_key`, puis relancer `site.yml`.
 - Audit CSPM : `attacks/audit_cspm.sh` · ML : `python detection/ml/isolation_forest.py alerts.json`
 - Rapport : `python docs/build_report.py`

@@ -17,7 +17,7 @@ Comment concevoir et déployer une plateforme capable de superviser une infrastr
 | F6 | Valider par des attaques contrôlées | Tableau de résultats mesurés |
 
 ## Exigences non fonctionnelles
-Infrastructure reproductible par code ; accès d'administration restreint à une IP ; moindre privilège ; budget mensuel plafonné par alerte (20 USD) ; aucune donnée réelle ; aucun secret dans Git.
+Infrastructure reproductible par code, accès d'administration restreint à une IP, moindre privilège, données fictives et secrets hors Git. Le budget mensuel cible est de 20 USD. L'alerte budgétaire informe sur la dépense engagée.
 
 ## Périmètre
 Inclus : AWS (VPC, EC2, S3, DynamoDB, IAM, CloudTrail), un nœud k3s, Wazuh, Falco.
@@ -26,6 +26,8 @@ Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Zeek, S
 
 ## Choix de la plateforme Cloud
 AWS : CloudTrail offre une traçabilité détaillée des appels API, et des outils d'émulation d'attaque matures existent (Stratus Red Team, CloudGoat). Proxmox éviterait le coût mais n'offre pas de plan de contrôle IAM comparable.
+
+Le porteur du projet vérifie l'éligibilité aux crédits étudiants et les coûts EC2, EBS, S3 et VPC Flow Logs avant le déploiement. La validation du cahier des charges et les points hebdomadaires sont consignés par l'équipe avec l'encadrant.
 
 ## Planning
 | Phase | Semaines | Jalon |

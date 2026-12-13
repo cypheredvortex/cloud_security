@@ -1,5 +1,6 @@
 """Offline logic tests on synthetic events. NOT a measure of real detection rate."""
 import re, sys, pathlib, importlib.util, unittest
+from unittest.mock import Mock, patch
 root = pathlib.Path(__file__).parent.parent
 sys.path.insert(0, str(root/"detection"))
 from rules import CLOUDTRAIL, CORRELATION
@@ -19,9 +20,64 @@ class T(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
     def test_protected_user(self):
         a = {"rule": {"id": "100109"}, "data": {"aws": {"userIdentity": {"type": "IAMUser", "userName": "pfa-admin", "accessKeyId": "x"}}}}
-        self.assertIsNone(soar.plan(a, {"protected_users": ["pfa-admin"]}))
+        conf = {"managed_user": "pfa-dev"}
+        self.assertIsNone(soar.plan(a, conf))
         a["data"]["aws"]["userIdentity"]["userName"] = "pfa-dev"
-        self.assertEqual(soar.plan(a, {"protected_users": ["pfa-admin"]})[0], "disable_key")
+        self.assertEqual(soar.plan(a, conf)[0], "disable_key")
+
+    def test_containment_targets(self):
+        conf = {"trail_name": "pfa-trail", "managed_buckets": ["pfa-data"],
+                "target_private_ip": "10.20.1.2", "target_instance_id": "i-test"}
+        cases = [
+            ({"rule": {"id": "100104"}, "data": {"aws": {"eventName": "StopLogging",
+              "requestParameters": {"name": "pfa-trail"}}}}, "restart_trail"),
+            ({"rule": {"id": "100121"}, "data": {"aws": {"requestParameters":
+              {"bucketName": "pfa-data"}}}}, "block_public"),
+            ({"rule": {"id": "100302"}, "agent": {"ip": "10.20.1.2"}}, "isolate"),
+        ]
+        for alert, action in cases:
+            with self.subTest(action=action):
+                self.assertEqual(soar.plan(alert, conf)[0], action)
+                self.assertIsNone(soar.plan(alert, {}))
+
+    def test_dry_run_creates_ticket_without_action(self):
+        import json
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            config = base / "conf.json"
+            config.write_text(json.dumps({"dry_run": True, "trail_name": "pfa-trail"}))
+            event = base / "event.json"
+            event.write_text(json.dumps({"id": "test", "rule": {"id": "100104", "level": 14,
+                "description": "CloudTrail stopped", "groups": ["pfa"]}, "data": {"aws": {
+                "eventName": "StopLogging", "requestParameters": {"name": "pfa-trail"}}}}))
+            with patch.object(soar, "BASE", base), patch.object(soar, "CONF", config), patch.object(soar, "execute") as execute:
+                soar.main(event)
+            execute.assert_not_called()
+            self.assertTrue((base / "pfa_tickets/INC-test.md").exists())
+            self.assertEqual(json.loads((base / "pfa_soar.jsonl").read_text())["result"], "dry-run")
+
+    def test_containment_api_actions(self):
+        boto = Mock()
+        client = boto.Session.return_value.client.return_value
+        flags = dict.fromkeys(("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy",
+                               "RestrictPublicBuckets"), True)
+        cases = [
+            ("restart_trail", {"name": "pfa-trail"}, "cloudtrail", "start_logging", {"Name": "pfa-trail"}),
+            ("block_public", {"bucket": "pfa-data"}, "s3", "put_public_access_block",
+             {"Bucket": "pfa-data", "PublicAccessBlockConfiguration": flags}),
+            ("disable_key", {"user": "pfa-dev", "key": "test"}, "iam", "update_access_key",
+             {"UserName": "pfa-dev", "AccessKeyId": "test", "Status": "Inactive"}),
+            ("isolate", {"instance_id": "i-test"}, "ec2", "modify_instance_attribute",
+             {"InstanceId": "i-test", "Groups": ["sg-test"]}),
+        ]
+        with patch.dict(sys.modules, {"boto3": boto}):
+            for action, args, service, method, kwargs in cases:
+                with self.subTest(action=action):
+                    boto.reset_mock()
+                    soar.execute(action, args, {"region": "eu-west-3", "quarantine_sg": "sg-test"})
+                    boto.Session.return_value.client.assert_called_once_with(service)
+                    getattr(client, method).assert_called_once_with(**kwargs)
 
 class Anomaly(unittest.TestCase):
     MA, US = {"countryCode": "MA", "lat": 34.0, "lon": -6.8}, {"countryCode": "US", "lat": 40.7, "lon": -74.0}
@@ -31,6 +87,7 @@ class Anomaly(unittest.TestCase):
         st = {}
         self.assertEqual(soar.anomalies(self.ev(), self.MA, st, {}, 0), [])
         self.assertEqual(soar.anomalies(self.ev(), self.US, st, {}, 600), ["unusual_country", "impossible_travel"])
+        self.assertEqual(soar.anomalies(self.ev(), self.MA, st, {}, 300), [])
     def test_instance_creds(self):
         e = self.ev("arn:aws:sts::1:assumed-role/r/i-0abc", "AssumedRole")
         self.assertEqual(soar.anomalies(e, self.MA, {}, {}, 0), ["instance_creds_external"])

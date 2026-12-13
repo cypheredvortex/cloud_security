@@ -20,7 +20,7 @@
 | 100116 | API access denied | T1526 | 4 | Missing permission in an application |
 | 100117 | EC2 instance launched | T1578.002 | 5 | Normal deployment; only the correlation alerts |
 | 100118 | Security group opened | T1686.001 | 10 | Public web server |
-| 100119 | Successful console login | T1078.004 | 3 | Normal logins; feeds anomaly detection |
+| 100119 | Successful console login | T1078.004 | 4 | Normal logins; feeds anomaly detection |
 | 100120 | Object read from the monitored data bucket | T1530 | 3 | Normal application access; only the correlation alerts |
 | 100121 | S3 bucket made public by policy | T1530 | 13 | Intentional static website |
 | 100122 | IAM policy or group change (possible escalation) | T1098.003 | 10 | IaC deployment |

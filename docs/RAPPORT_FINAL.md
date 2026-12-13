@@ -28,7 +28,7 @@ Comment concevoir et déployer une plateforme capable de superviser une infrastr
 | F6 | Valider par des attaques contrôlées | Tableau de résultats mesurés |
 
 ### Exigences non fonctionnelles
-Infrastructure reproductible par code ; accès d'administration restreint à une IP ; moindre privilège ; budget mensuel plafonné par alerte (20 USD) ; aucune donnée réelle ; aucun secret dans Git.
+Infrastructure reproductible par code, accès d'administration restreint à une IP, moindre privilège, données fictives et secrets hors Git. Le budget mensuel cible est de 20 USD. L'alerte budgétaire informe sur la dépense engagée.
 
 ### Périmètre
 Inclus : AWS (VPC, EC2, S3, DynamoDB, IAM, CloudTrail), un nœud k3s, Wazuh, Falco.
@@ -37,6 +37,8 @@ Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Zeek, S
 
 ### Choix de la plateforme Cloud
 AWS : CloudTrail offre une traçabilité détaillée des appels API, et des outils d'émulation d'attaque matures existent (Stratus Red Team, CloudGoat). Proxmox éviterait le coût mais n'offre pas de plan de contrôle IAM comparable.
+
+Le porteur du projet vérifie l'éligibilité aux crédits étudiants et les coûts EC2, EBS, S3 et VPC Flow Logs avant le déploiement. La validation du cahier des charges et les points hebdomadaires sont consignés par l'équipe avec l'encadrant.
 
 ### Planning
 | Phase | Semaines | Jalon |
@@ -180,7 +182,7 @@ Le projet associe un SIEM libre, un détecteur runtime, des règles versionnées
 flowchart TB
   A[Analyste<br/>IP admin /32]
   subgraph VPC["VPC 10.20.0.0/16 — sous-réseau public 10.20.1.0/24"]
-    M["pfa-manager (t3.large)<br/>Wazuh, Prometheus, Grafana"]
+    M["pfa-manager (c6i.xlarge)<br/>Wazuh, Prometheus, Grafana"]
     T["pfa-target (t3.small)<br/>k3s, Falco, Suricata, agent"]
     S["pfa-soar (t3.xlarge, optionnel)<br/>TheHive"]
   end
@@ -191,8 +193,9 @@ flowchart TB
   M -->|9100| T
   M -->|443| S
   CT[CloudTrail] --> B[(S3 logs)]
-  FL[VPC Flow Logs] --> B
+  FL[VPC Flow Logs] --> F[(S3 Flow Logs)]
   B -->|module aws-s3| M
+  F -->|module aws-s3| M
   M -->|boto3| API[API AWS]
   M --> TG[Telegram]
   M --> TI[AbuseIPDB, OTX]
@@ -217,7 +220,7 @@ sequenceDiagram
 | Couche | Composants |
 |---|---|
 | Supervisée | 2 à 3 EC2, k3s, S3, DynamoDB, IAM, VPC |
-| Collecte | CloudTrail multi-région (gestion, et données du bucket surveillé), VPC Flow Logs, agent Wazuh, Falco, Suricata |
+| Collecte | CloudTrail multi-région (gestion, objets du bucket du laboratoire et données de la table DynamoDB), VPC Flow Logs, agent Wazuh, journal k3s, Falco, Suricata |
 | Stockage | Wazuh indexer (OpenSearch) ; S3 avec expiration à 30 jours |
 | Analyse | Règles Wazuh et Sigma, corrélation, détecteur comportemental, Isolation Forest, AbuseIPDB, OTX |
 | Alerte et réponse | Dashboards Wazuh, Grafana, tickets, TheHive, Telegram, boto3 |
@@ -231,8 +234,14 @@ sequenceDiagram
 | Ticket local et TheHive optionnel | La chaîne fonctionne sans troisième VM | Deux modes à connaître |
 | Rôle d'instance, IMDSv2 | Aucune clé sur le serveur | — |
 
+Le manager utilise 4 vCPU, 8 Gio de mémoire et 50 Gio de disque pour le déploiement Wazuh mono-nœud. [Dimensionnement Wazuh](https://documentation.wazuh.com/current/quickstart.html)
+
 ### Sécurité de la plateforme
-Entrées limitées à l'IP d'administration ; disques chiffrés ; secrets hors Git. Limites : IP publiques, permissions de réponse larges, état Terraform local, certificats auto-signés.
+Les accès administratifs sont limités à un IPv4 /32. Les disques sont chiffrés. Le rôle de collecte lit les deux buckets de journaux. Une politique de confinement optionnelle limite les écritures au trail, aux buckets et à l'identité déclarés et à l'instance cible. Le budget signale les coûts. L'état Terraform est local et les composants Wazuh installent des certificats propres au laboratoire.
+
+Les buckets de logs expirent après 30 jours. Le tableau d'inventaire affiche les événements indexés en tant qu'alertes, dont la règle de télémétrie CloudTrail 100100. Sur le nœud de 50 Gio, mesurer le volume journalier et la taille des index avant de fixer une politique ISM. La recette vérifie ensuite cette politique sur l'indexeur et la rotation locale des journaux.
+
+La séparation des buckets évite qu'une politique appliquée par la livraison VPC Flow Logs écrase celle de CloudTrail. [Documentation AWS sur la livraison S3 de VPC Flow Logs](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-s3-permissions.html)
 
 
 ## 4. Réalisation
@@ -240,64 +249,70 @@ Entrées limitées à l'IP d'administration ; disques chiffrés ; secrets hors G
 Terraform décrit le réseau, les trois rôles de machines (manager, cible, serveur de tickets optionnel), le stockage, la base DynamoDB, les identités, la journalisation et l'alerte budgétaire. Les objets volontairement vulnérables ne sont créés que si `enable_vulnerable` vaut vrai. Ansible installe Wazuh, l'agent, Falco, Suricata, k3s, Prometheus et Grafana.
 
 ### Collecte
-Le manager lit les journaux CloudTrail et Flow Logs dans S3. L'agent de la cible remonte les journaux système, les événements Falco et les alertes Suricata.
+Le manager lit CloudTrail et VPC Flow Logs dans des buckets S3 distincts. CloudTrail couvre les événements de gestion, les événements objet du bucket de données et les événements de la table DynamoDB. L'agent de la cible remonte les journaux de k3s, les événements Falco et les événements Suricata en plus de la télémétrie système.
 
 ### Détection
 Les règles CloudTrail sont définies une seule fois dans `detection/rules.py`, puis générées au format Wazuh et Sigma avec leur documentation. Six corrélations repèrent les rafales. Un détecteur ajoute trois anomalies : pays inhabituel, déplacement impossible et identifiants d'instance utilisés à l'extérieur. Un script Isolation Forest fournit une analyse complémentaire hors ligne.
 
 ### Réponse
-Pour chaque alerte de niveau 10 ou plus, `custom-soar` enrichit l'adresse IP, crée un ticket, notifie et propose une action de confinement. Le mode simulation est actif par défaut et les comptes d'administration sont protégés.
+Pour chaque alerte PFA de niveau 10 ou plus, `custom-soar` crée un ticket, contacte les services de notification et de renseignement configurés et évalue le confinement. Le mode simulation est actif par défaut. L'exécution dépend d'une politique IAM optionnelle et de la liste des ressources du laboratoire.
 
 ### Difficultés rencontrées
-_[À compléter avec vos observations réelles pendant le déploiement.]_
+La validation dans Wazuh a révélé que la règle parente limitée à la liste AWS intégrée ignorait certaines opérations S3 et d'inventaire. Les règles du projet acceptent désormais les événements CloudTrail en amont de ce filtre. La livraison VPC Flow Logs dispose de son propre bucket.
 
 
 
 ## 5. Tests et résultats
-_[Coller ici le rapport de tests après exécution.]_
+Le rapport ci-dessous présente les résultats locaux et le protocole de mesure à exécuter dans le compte AWS du laboratoire.
 
-> À compléter avec VOS mesures. Ne rien inventer : `attacks/measure.py` génère le tableau.
 
-### Protocole
-Compte AWS dédié ; émulation Stratus Red Team (`run.sh`) et simulations hôte ; délai = alerte moins heure de détonation (préparation comprise, donc majorant) ; fenêtre de 20 min.
+### Résultats locaux
 
-### Résultats cloud
-_(coller la sortie de measure.py)_
+Les tests Python vérifient les règles de sélection, les cibles autorisées, la géolocalisation avec données fournies et la génération d'un ticket sans action AWS. Les quatre appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
 
-### Résultats hôte et conteneur
-| Scénario | Règle | Détecté | Délai | Observation |
-|---|---|---|---|---|
-| Brute force SSH | 100301 | | | |
-| Processus xmrig simulé | 100302 | | | |
-| Pod avec montage hôte | 100303 | | | |
-
-### Faux positifs
-Laisser tourner une période d'usage normal (ex. 2 h), puis compter :
-| Règle | Alertes | Vrais | Faux | Cause | Ajustement |
-|---|---|---|---|---|---|
-| | | | | | |
-
-### Démonstration de réponse
-| Playbook | Résultat en simulation | Résultat réel | Capture |
-|---|---|---|---|
-| PB1 | | | |
-| PB2 | | | |
-| PB3 | | | |
-| PB4 | | | |
-
-### Couverture des scénarios demandés
-| Scénario | Test | Règle attendue |
+| Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|
-| Vol de clés ou d'identifiants | Stratus ec2-steal-instance-credentials | 100403 |
-| Énumération IAM | run.sh | 100202 |
-| Exfiltration S3 | run.sh (30 téléchargements) | 100205 |
-| Cryptominer | host_tests.sh miner | 100302 |
-| Évasion de conteneur | host_tests.sh escape | 100303 |
-| Brute force SSH | ssh_bruteforce.sh | 100301 |
-| Pays inhabituel / impossible travel | Connexion console via VPN, depuis deux pays | 100401, 100402 |
+| Arrêt d'un trail | T1685.002 | Règle 100104 |
+| Attachement d'une politique administrateur | T1098.003 | Règle 100109 |
+| Énumération IAM et ressources | T1580 | Événement unitaire 100115 |
+| Accès aux objets du bucket du laboratoire | T1530 | Règle unitaire 100120 et corrélation 100205 au 20e événement |
+| Processus de minage signalé par Falco | T1496.001 | Règle 100302 |
+| Accès hôte signalé par Falco | T1611 | Règle 100303 |
+| Déplacement impossible | T1078.004 | Règle 100402 |
+| Lecture d'un autre bucket, lecture DynamoDB | — | Télémétrie 100100, hors file de réponse |
 
-### Indicateurs à calculer
-Taux de détection ; délai moyen ; faux positifs par jour ; délai entre alerte et action.
+Les horodatages de ces entrées synthétiques ne mesurent pas le transport CloudTrail, l'ingestion, la latence de la plateforme ou le taux de faux positifs.
+
+### Protocole de recette AWS
+
+1. Identifier le compte du laboratoire, la version des composants, la région et les sources effectivement visibles dans Wazuh. Vérifier les métriques Prometheus dans Grafana.
+2. Pour chaque essai autorisé, relever le début UTC, la technique, l'identité ou l'agent et l'identifiant d'événement si disponible. Conserver une fenêtre de 20 minutes par essai et documenter les résultats tardifs.
+3. Exporter les alertes Wazuh. Confirmer le rapprochement via `eventID` ou l'identifiant de l'alerte après inspection. Prévoir une fenêtre d'activité normale avec des horodatages distincts. Qualifier chaque alerte PFA de niveau 10 ou plus comme vrai ou faux positif.
+4. Pour PB1 à PB4, relever l'heure d'alerte, le ticket, l'heure et le résultat de la réponse. Dans un déploiement disposant des droits de confinement, confirmer l'état réel de la ressource après l'action et après la reprise.
+
+Le CSV de scénarios contient `scenario,technique,start_utc,expected_rule,event_id,alert_id,agent_name`. Les quatre premières colonnes sont obligatoires. Le CSV de qualification contient `alert_id,verdict`, avec le verdict `tp` ou `fp`.
+
+```bash
+python attacks/measure.py results.csv alerts.json \
+  --baseline-start 2026-12-01T09:00:00Z --baseline-end 2026-12-01T11:00:00Z \
+  --baseline-labels qualification.csv
+```
+
+Une correspondance par règle et fenêtre seule reste à qualifier. Le taux publié porte sur les détections confirmées. Le taux de faux positifs par jour nécessite la qualification de toutes les alertes observées durant la période normale.
+
+### Mesures à relever
+
+| Scénario | Technique | Alerte attendue | Résultat AWS | Délai |
+|---|---|---|---|---|
+| Utilisation d'identifiants d'instance hors de leur origine habituelle | T1552.005 | 100403 | À mesurer | — |
+| Énumération répétée | T1580 | 100202 | À mesurer | — |
+| Collecte d'objets S3 | T1530 | 100205 | À mesurer | — |
+| Signal Falco de cryptominage | T1496.001 | 100302 | À mesurer | — |
+| Signal Falco d'accès hôte | T1611 | 100303 | À mesurer | — |
+| Échecs SSH répétés | T1110.001 | 100301 | À mesurer | — |
+| Altération de la journalisation | T1685.002 | 100104 | À mesurer | — |
+
+Éléments à annexer à la recette finale. Export horodaté, tableau de délais, activité normale qualifiée, et preuves de notification, de ticket et de confinement pour les playbooks retenus.
 
 
 ## 6. Limites et perspectives
@@ -306,7 +321,7 @@ Latence de livraison de CloudTrail ; dépendance à un service de géolocalisati
 
 
 ## Conclusion
-_[À rédiger après les tests : réponse à la problématique, résultats chiffrés, apports personnels.]_
+L'architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le replay local valide des chemins de détection, dont une corrélation S3, et le test d'intégration confirme la création d'un ticket en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l'effet du confinement avant la soutenance.
 
 
 ## Annexe A. Couverture ATT&CK
@@ -330,7 +345,7 @@ _[À rédiger après les tests : réponse à la problématique, résultats chiff
 | 100116 | API access denied | T1526 | 4 | Missing permission in an application |
 | 100117 | EC2 instance launched | T1578.002 | 5 | Normal deployment; only the correlation alerts |
 | 100118 | Security group opened | T1686.001 | 10 | Public web server |
-| 100119 | Successful console login | T1078.004 | 3 | Normal logins; feeds anomaly detection |
+| 100119 | Successful console login | T1078.004 | 4 | Normal logins; feeds anomaly detection |
 | 100120 | Object read from the monitored data bucket | T1530 | 3 | Normal application access; only the correlation alerts |
 | 100121 | S3 bucket made public by policy | T1530 | 13 | Intentional static website |
 | 100122 | IAM policy or group change (possible escalation) | T1098.003 | 10 | IaC deployment |
@@ -357,242 +372,242 @@ Fiches générées depuis `detection/rules.py`.
 - **Source** : AWS CloudTrail
 - **Logique** : `userIdentity.type` ~ `^Root$`
 - **Faux positifs** : Rare legitimate billing or account tasks
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100102 — Console login without MFA
 - **Technique** : T1078.004 · **Niveau** : 10 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^ConsoleLogin$` ET `additionalEventData.MFAUsed` ~ `^No$` ET `responseElements.ConsoleLogin` ~ `^Success$`
 - **Faux positifs** : SSO logins report MFAUsed=No
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100103 — Failed console login
 - **Technique** : T1110.001 · **Niveau** : 5 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^ConsoleLogin$` ET `responseElements.ConsoleLogin` ~ `^Failure$`
 - **Faux positifs** : Mistyped password
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100104 — CloudTrail stopped or deleted
 - **Technique** : T1685.002 · **Niveau** : 14 · **Playbook** : PB3
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(StopLogging\|DeleteTrail)$`
 - **Faux positifs** : terraform destroy
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100105 — CloudTrail configuration changed
 - **Technique** : T1685.002 · **Niveau** : 10 · **Playbook** : PB3
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(UpdateTrail\|PutEventSelectors)$`
 - **Faux positifs** : Planned IaC change
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100106 — VPC Flow Logs deleted
 - **Technique** : T1685.002 · **Niveau** : 12 · **Playbook** : PB3
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^DeleteFlowLogs$`
 - **Faux positifs** : terraform destroy
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100107 — IAM user created
 - **Technique** : T1136.003 · **Niveau** : 8 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^CreateUser$`
 - **Faux positifs** : Onboarding
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100108 — IAM access key or login profile created
 - **Technique** : T1098.001 · **Niveau** : 10 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(CreateAccessKey\|CreateLoginProfile\|UpdateLoginProfile)$`
 - **Faux positifs** : Planned key rotation
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100109 — AdministratorAccess attached
 - **Technique** : T1098.003 · **Niveau** : 13 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^Attach(User\|Role\|Group)Policy$` ET `requestParameters.policyArn` ~ `AdministratorAccess$`
 - **Faux positifs** : Approved admin provisioning
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100110 — IAM role trust policy modified
 - **Technique** : T1098.003 · **Niveau** : 10 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^UpdateAssumeRolePolicy$`
 - **Faux positifs** : IaC deployment
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100111 — S3 bucket policy or ACL changed
 - **Technique** : T1530 · **Niveau** : 10 · **Playbook** : PB2
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(PutBucketPolicy\|PutBucketAcl)$`
 - **Faux positifs** : IaC deployment
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100112 — S3 public access block removed
 - **Technique** : T1530 · **Niveau** : 12 · **Playbook** : PB2
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(DeleteBucketPublicAccessBlock\|DeleteAccountPublicAccessBlock)$`
 - **Faux positifs** : Static website setup
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100113 — Snapshot or AMI permissions modified
 - **Technique** : T1537 · **Niveau** : 12 · **Playbook** : PB2
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(ModifySnapshotAttribute\|ModifyImageAttribute\|ModifyDBSnapshotAttribute)$`
 - **Faux positifs** : Cross-account backup
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100114 — Secret or SecureString retrieved
 - **Technique** : T1555.006 · **Niveau** : 6 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(GetSecretValue\|BatchGetSecretValue\|GetPasswordData)$`
 - **Faux positifs** : Application reading its secrets
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100115 — Discovery API call
 - **Technique** : T1580 · **Niveau** : 3 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(ListUsers\|ListRoles\|ListBuckets\|DescribeInstances\|GetAccountAuthorizationDetails)$`
 - **Faux positifs** : Normal console browsing; only the correlation alerts
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100116 — API access denied
 - **Technique** : T1526 · **Niveau** : 4 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `errorCode` ~ `^(AccessDenied\|UnauthorizedOperation\|Client\.UnauthorizedOperation)$`
 - **Faux positifs** : Missing permission in an application
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100117 — EC2 instance launched
 - **Technique** : T1578.002 · **Niveau** : 5 · **Playbook** : PB4
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^RunInstances$`
 - **Faux positifs** : Normal deployment; only the correlation alerts
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100118 — Security group opened
 - **Technique** : T1686.001 · **Niveau** : 10 · **Playbook** : PB2
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^AuthorizeSecurityGroupIngress$` ET événement ~ `0\.0\.0\.0/0`
 - **Faux positifs** : Public web server
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100119 — Successful console login
-- **Technique** : T1078.004 · **Niveau** : 3 · **Playbook** : PB1
+- **Technique** : T1078.004 · **Niveau** : 4 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^ConsoleLogin$` ET `responseElements.ConsoleLogin` ~ `^Success$`
 - **Faux positifs** : Normal logins; feeds anomaly detection
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100120 — Object read from the monitored data bucket
 - **Technique** : T1530 · **Niveau** : 3 · **Playbook** : PB2
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^GetObject$` ET `requestParameters.bucketName` ~ `^pfa-data-`
 - **Faux positifs** : Normal application access; only the correlation alerts
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100121 — S3 bucket made public by policy
 - **Technique** : T1530 · **Niveau** : 13 · **Playbook** : PB2
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^PutBucketPolicy$` ET événement ~ `(Principal\|AWS)\\?"\s*:\s*\\?"\*`
 - **Faux positifs** : Intentional static website
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100122 — IAM policy or group change (possible escalation)
 - **Technique** : T1098.003 · **Niveau** : 10 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `eventName` ~ `^(PutUserPolicy\|PutRolePolicy\|PutGroupPolicy\|CreatePolicyVersion\|SetDefaultPolicyVersion\|AddUserToGroup\|AttachGroupPolicy)$`
 - **Faux positifs** : IaC deployment
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100123 — API call from an offensive tool user agent
 - **Technique** : T1078.004 · **Niveau** : 12 · **Playbook** : PB1
 - **Source** : AWS CloudTrail
 - **Logique** : `userAgent` ~ `(?i)(pacu\|kali)`
 - **Faux positifs** : Authorised testing from Kali
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100201 — Console password guessing
 - **Technique** : T1110.001 · **Niveau** : 12 · **Playbook** : PB1
 - **Source** : Corrélation CloudTrail
 - **Logique** : 5 déclenchements de la règle 100103 depuis la même IP en 300 s
 - **Faux positifs** : User forgetting password
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100202 — Burst of discovery calls
 - **Technique** : T1580 · **Niveau** : 10 · **Playbook** : PB1
 - **Source** : Corrélation CloudTrail
 - **Logique** : 20 déclenchements de la règle 100115 depuis la même IP en 120 s
 - **Faux positifs** : Audit tools such as Prowler
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100203 — Burst of denied API calls
 - **Technique** : T1526 · **Niveau** : 11 · **Playbook** : PB1
 - **Source** : Corrélation CloudTrail
 - **Logique** : 10 déclenchements de la règle 100116 depuis la même IP en 120 s
 - **Faux positifs** : Broken application permissions
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100204 — Mass instance creation (possible mining)
 - **Technique** : T1496.001 · **Niveau** : 13 · **Playbook** : PB4
 - **Source** : Corrélation CloudTrail
 - **Logique** : 4 déclenchements de la règle 100117 depuis la même IP en 300 s
 - **Faux positifs** : Autoscaling
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100205 — Bulk download from the data bucket (possible exfiltration)
 - **Technique** : T1530 · **Niveau** : 12 · **Playbook** : PB2
 - **Source** : Corrélation CloudTrail
 - **Logique** : 20 déclenchements de la règle 100120 depuis la même IP en 120 s
 - **Faux positifs** : Backup job
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100206 — Bulk secret retrieval
 - **Technique** : T1555.006 · **Niveau** : 11 · **Playbook** : PB1
 - **Source** : Corrélation CloudTrail
 - **Logique** : 10 déclenchements de la règle 100114 depuis la même IP en 120 s
 - **Faux positifs** : Application start-up
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100401 — Activity from an unusual country
 - **Technique** : T1078.004 · **Niveau** : 11 · **Playbook** : PB1
 - **Source** : Détecteur comportemental (custom-soar.py)
 - **Logique** : anomalie `unusual_country`
 - **Faux positifs** : Travel or VPN
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100402 — Impossible travel for one identity
 - **Technique** : T1078.004 · **Niveau** : 13 · **Playbook** : PB1
 - **Source** : Détecteur comportemental (custom-soar.py)
 - **Logique** : anomalie `impossible_travel`
 - **Faux positifs** : VPN exit change
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100403 — EC2 role credentials used outside the instance
 - **Technique** : T1552.005 · **Niveau** : 14 · **Playbook** : PB1
 - **Source** : Détecteur comportemental (custom-soar.py)
 - **Logique** : anomalie `instance_creds_external`
 - **Faux positifs** : Instance public IP changed and not declared
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100301 — Brute force SSH
 - **Technique** : T1110.001 · **Niveau** : 12 · **Playbook** : PB1
 - **Source** : auth.log (agent Wazuh)
 - **Logique** : règle parente 5712 ou 5763
 - **Faux positifs** : Script avec mauvais identifiants
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100302 — Cryptominage
 - **Technique** : T1496.001 · **Niveau** : 13 · **Playbook** : PB4
 - **Source** : Falco
 - **Logique** : processus de minage ou stratum+tcp
 - **Faux positifs** : Benchmark autorisé
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`
 
 ### 100303 — Évasion de conteneur
 - **Technique** : T1611 · **Niveau** : 14 · **Playbook** : PB4
 - **Source** : Falco
 - **Logique** : nsenter ou lecture de /host/etc depuis un conteneur
 - **Faux positifs** : Conteneur d’administration
-- **Vérification** : rejouer un événement avec `wazuh-logtest`, puis le scénario d'attaque correspondant
+- **Vérification** : rejouer un événement journalisé avec `wazuh-logtest`

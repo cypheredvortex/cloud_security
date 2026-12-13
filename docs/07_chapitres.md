@@ -6,22 +6,22 @@ Les organisations déplacent leurs applications vers le Cloud, ce qui élargit l
 Terraform décrit le réseau, les trois rôles de machines (manager, cible, serveur de tickets optionnel), le stockage, la base DynamoDB, les identités, la journalisation et l'alerte budgétaire. Les objets volontairement vulnérables ne sont créés que si `enable_vulnerable` vaut vrai. Ansible installe Wazuh, l'agent, Falco, Suricata, k3s, Prometheus et Grafana.
 
 ### Collecte
-Le manager lit les journaux CloudTrail et Flow Logs dans S3. L'agent de la cible remonte les journaux système, les événements Falco et les alertes Suricata.
+Le manager lit CloudTrail et VPC Flow Logs dans des buckets S3 distincts. CloudTrail couvre les événements de gestion, les événements objet du bucket de données et les événements de la table DynamoDB. L'agent de la cible remonte les journaux de k3s, les événements Falco et les événements Suricata en plus de la télémétrie système.
 
 ### Détection
 Les règles CloudTrail sont définies une seule fois dans `detection/rules.py`, puis générées au format Wazuh et Sigma avec leur documentation. Six corrélations repèrent les rafales. Un détecteur ajoute trois anomalies : pays inhabituel, déplacement impossible et identifiants d'instance utilisés à l'extérieur. Un script Isolation Forest fournit une analyse complémentaire hors ligne.
 
 ### Réponse
-Pour chaque alerte de niveau 10 ou plus, `custom-soar` enrichit l'adresse IP, crée un ticket, notifie et propose une action de confinement. Le mode simulation est actif par défaut et les comptes d'administration sont protégés.
+Pour chaque alerte PFA de niveau 10 ou plus, `custom-soar` crée un ticket, contacte les services de notification et de renseignement configurés et évalue le confinement. Le mode simulation est actif par défaut. L'exécution dépend d'une politique IAM optionnelle et de la liste des ressources du laboratoire.
 
 ### Difficultés rencontrées
-_[À compléter avec vos observations réelles pendant le déploiement.]_
+La validation dans Wazuh a révélé que la règle parente limitée à la liste AWS intégrée ignorait certaines opérations S3 et d'inventaire. Les règles du projet acceptent désormais les événements CloudTrail en amont de ce filtre. La livraison VPC Flow Logs dispose de son propre bucket.
 
 ## Tests et résultats
-_[Coller ici le rapport de tests après exécution.]_
+Le rapport ci-dessous présente les résultats locaux et le protocole de mesure à exécuter dans le compte AWS du laboratoire.
 
 ## Limites et perspectives
 Latence de livraison de CloudTrail ; dépendance à un service de géolocalisation approximatif ; seuils à régler ; un seul compte et un seul nœud ; MISP, Zeek, Shuffle et Cortex non intégrés. Perspectives : EventBridge, multi-comptes, profils comportementaux par identité.
 
 ## Conclusion
-_[À rédiger après les tests : réponse à la problématique, résultats chiffrés, apports personnels.]_
+L'architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le replay local valide des chemins de détection, dont une corrélation S3, et le test d'intégration confirme la création d'un ticket en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l'effet du confinement avant la soutenance.

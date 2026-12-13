@@ -25,6 +25,7 @@ resource "random_id" "s" { byte_length = 4 }
 
 locals {
   logs  = "pfa-logs-${random_id.s.hex}"
+  flows = "pfa-flows-${random_id.s.hex}"
   data  = "pfa-data-${random_id.s.hex}"
   trail = "pfa-trail"
   arn   = "arn:aws:cloudtrail:${var.region}:${data.aws_caller_identity.me.account_id}:trail/pfa-trail"
@@ -90,10 +91,10 @@ resource "aws_security_group" "target" {
     cidr_blocks = [var.admin_cidr]
   }
   ingress {
-    from_port       = 9100
-    to_port         = 9100
-    protocol        = "tcp"
-    cidr_blocks     = ["10.20.1.0/24"]
+    from_port   = 9100
+    to_port     = 9100
+    protocol    = "tcp"
+    cidr_blocks = ["10.20.1.0/24"]
   }
   egress {
     from_port   = 0
@@ -146,14 +147,8 @@ resource "aws_s3_bucket_policy" "logs" {
         Effect    = "Allow"
         Principal = { Service = "cloudtrail.amazonaws.com" }
         Action    = "s3:PutObject"
-        Resource  = "${aws_s3_bucket.logs.arn}/AWSLogs/*"
+        Resource  = "${aws_s3_bucket.logs.arn}/AWSLogs/${data.aws_caller_identity.me.account_id}/*"
         Condition = { StringEquals = { "aws:SourceArn" = local.arn, "s3:x-amz-acl" = "bucket-owner-full-control" } }
-      },
-      {
-        Effect    = "Allow"
-        Principal = { Service = "delivery.logs.amazonaws.com" }
-        Action    = ["s3:PutObject", "s3:GetBucketAcl"]
-        Resource  = [aws_s3_bucket.logs.arn, "${aws_s3_bucket.logs.arn}/*"]
       }
     ]
   })
@@ -171,6 +166,10 @@ resource "aws_cloudtrail" "t" {
       type   = "AWS::S3::Object"
       values = ["${aws_s3_bucket.data.arn}/"]
     }
+    data_resource {
+      type   = "AWS::DynamoDB::Table"
+      values = [aws_dynamodb_table.db.arn]
+    }
   }
   depends_on = [aws_s3_bucket_policy.logs]
 }
@@ -178,14 +177,42 @@ resource "aws_flow_log" "vpc" {
   vpc_id               = aws_vpc.lab.id
   traffic_type         = "ALL"
   log_destination_type = "s3"
-  log_destination      = aws_s3_bucket.logs.arn
-  depends_on           = [aws_s3_bucket_policy.logs]
+  log_destination      = aws_s3_bucket.flows.arn
+  depends_on           = [aws_s3_bucket_public_access_block.flows]
+}
+
+resource "aws_s3_bucket" "flows" {
+  bucket        = local.flows
+  force_destroy = true
+}
+resource "aws_s3_bucket_public_access_block" "flows" {
+  bucket                  = aws_s3_bucket.flows.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+resource "aws_s3_bucket_lifecycle_configuration" "flows" {
+  bucket = aws_s3_bucket.flows.id
+  rule {
+    id     = "expire"
+    status = "Enabled"
+    filter {}
+    expiration { days = 30 }
+  }
 }
 
 # ---------- Monitored data (fake) ----------
 resource "aws_s3_bucket" "data" {
   bucket        = local.data
   force_destroy = true
+}
+resource "aws_s3_bucket_public_access_block" "data" {
+  bucket                  = aws_s3_bucket.data.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 resource "aws_s3_object" "fake" {
   bucket  = aws_s3_bucket.data.id
@@ -208,10 +235,6 @@ resource "aws_iam_user" "dev" {
   name          = "pfa-dev"
   force_destroy = true
 }
-resource "aws_iam_user_policy_attachment" "dev" {
-  user       = aws_iam_user.dev.name
-  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
-}
 resource "aws_iam_role" "manager" {
   name = "pfa-manager"
   assume_role_policy = jsonencode({
@@ -224,11 +247,22 @@ resource "aws_iam_role_policy" "manager" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["s3:GetObject", "s3:ListBucket"], Resource = [aws_s3_bucket.logs.arn, "${aws_s3_bucket.logs.arn}/*"] },
-      { Effect = "Allow", Action = ["cloudtrail:StartLogging"], Resource = "arn:aws:cloudtrail:*:${data.aws_caller_identity.me.account_id}:trail/*" },
-      { Effect = "Allow", Action = ["iam:UpdateAccessKey"], Resource = "arn:aws:iam::${data.aws_caller_identity.me.account_id}:user/*" },
-      { Effect = "Allow", Action = ["s3:PutBucketPublicAccessBlock"], Resource = "arn:aws:s3:::*" },
-      { Effect = "Allow", Action = ["ec2:DescribeInstances", "ec2:DescribeFlowLogs", "ec2:ModifyInstanceAttribute", "ec2:CreateTags"], Resource = "*" }
+      { Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketLocation"], Resource = [aws_s3_bucket.logs.arn, aws_s3_bucket.flows.arn] },
+      { Effect = "Allow", Action = "s3:GetObject", Resource = ["${aws_s3_bucket.logs.arn}/*", "${aws_s3_bucket.flows.arn}/*"] },
+      { Effect = "Allow", Action = "ec2:DescribeFlowLogs", Resource = "*" }
+    ]
+  })
+}
+resource "aws_iam_role_policy" "containment" {
+  count = var.enable_containment ? 1 : 0
+  role  = aws_iam_role.manager.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = "cloudtrail:StartLogging", Resource = aws_cloudtrail.t.arn },
+      { Effect = "Allow", Action = "iam:UpdateAccessKey", Resource = aws_iam_user.dev.arn },
+      { Effect = "Allow", Action = "s3:PutBucketPublicAccessBlock", Resource = concat([aws_s3_bucket.data.arn], aws_s3_bucket.exposed[*].arn) },
+      { Effect = "Allow", Action = "ec2:ModifyInstanceAttribute", Resource = aws_instance.target.arn }
     ]
   })
 }
@@ -288,7 +322,14 @@ resource "aws_budgets_budget" "b" {
 
 output "manager_ip" { value = aws_instance.manager.public_ip }
 output "target_ip" { value = aws_instance.target.public_ip }
+output "target_private_ip" { value = aws_instance.target.private_ip }
+output "target_instance_id" { value = aws_instance.target.id }
 output "manager_private_ip" { value = aws_instance.manager.private_ip }
 output "logs_bucket" { value = aws_s3_bucket.logs.id }
+output "flow_logs_bucket" { value = aws_s3_bucket.flows.id }
+output "aws_region" { value = var.region }
+output "aws_account_id" { value = data.aws_caller_identity.me.account_id }
+output "trail_name" { value = aws_cloudtrail.t.name }
 output "data_bucket" { value = aws_s3_bucket.data.id }
+output "exposed_bucket" { value = one(aws_s3_bucket.exposed[*].id) }
 output "quarantine_sg" { value = aws_security_group.quarantine.id }

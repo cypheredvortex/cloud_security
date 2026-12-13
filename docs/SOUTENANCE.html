@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soutenance PFA · Supervision et détection Cloud</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #09151b; color: #e9f1ee; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1500px; margin: auto; }
+  section { min-height: 100svh; padding: clamp(2rem, 7vw, 7rem); display: grid; align-content: center; gap: 1.25rem; }
+  section[hidden], nav[hidden] { display: none; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(2.55rem, 6.5vw, 6.25rem); max-width: 22ch; line-height: 1.03; letter-spacing: -.055em; }
+  h2 { font-size: clamp(2.2rem, 4.6vw, 4.5rem); line-height: 1.08; letter-spacing: -.04em; }
+  p, li, td, th { font-size: clamp(1rem, 1.75vw, 1.6rem); line-height: 1.45; }
+  .section, th { color: #80dfc5; font-weight: 650; }
+  .muted { color: #b5c9c7; }
+  .flow { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: .75rem; padding: 0; }
+  .flow li { border-top: .2rem solid #80dfc5; background: #10262d; padding: 1rem; }
+  .flow strong { display: block; margin-bottom: .4rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #365358; text-align: left; padding: .6rem .6rem .6rem 0; }
+  nav { position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: .55rem; align-items: center; background: #09151b; border-radius: .5rem; padding: .4rem; }
+  button { font: inherit; padding: .55rem .8rem; color: #e9f1ee; background: #173840; border: 1px solid #4b7578; border-radius: .3rem; cursor: pointer; }
+  button:disabled { opacity: .48; cursor: default; }
+  a { color: #80dfc5; }
+  @media (max-width: 600px) { section { padding-bottom: 5rem; } }
+  @media print {
+    @page { size: A4 landscape; margin: 0; }
+    section, section[hidden] { display: grid; min-height: 210mm; padding: 16mm; break-after: page; }
+    section:last-child { break-after: auto; }
+    nav { display: none; }
+    body { print-color-adjust: exact; -webkit-print-color-adjust: exact; background: #09151b; }
+    h1 { font-size: 44pt; }
+    h2 { font-size: 34pt; }
+    p, li, td, th { font-size: 15pt; }
+  }
+</style>
+<main>
+  <section>
+    <p class="section">PFA CIR · 2026–2027</p>
+    <h1>Conception d’une plateforme de supervision et de détection des menaces dans le Cloud</h1>
+    <p class="muted">AWS et Wazuh<br>Encadrement par Pr. Hatim Jaadouni</p>
+  </section>
+  <section>
+    <p class="section">Périmètre</p>
+    <h2>Quels signaux surveiller dans le Cloud&nbsp;?</h2>
+    <ul>
+      <li>Identités IAM et opérations d’administration à partir de CloudTrail.</li>
+      <li>Accès aux objets S3 et aux données DynamoDB.</li>
+      <li>Flux VPC et événements de la cible Linux et k3s.</li>
+    </ul>
+    <p class="muted">AWS fournit les journaux natifs du plan de contrôle dans un laboratoire reproductible avec Terraform et Ansible.</p>
+  </section>
+  <section>
+    <p class="section">Architecture</p>
+    <h2>Du journal à la réponse</h2>
+    <ol class="flow">
+      <li><strong>Sources</strong>AWS, Linux et k3s</li>
+      <li><strong>Collecte</strong>S3, agent Wazuh, Falco et Suricata</li>
+      <li><strong>Analyse</strong>Règles, corrélations et enrichissement</li>
+      <li><strong>Indexation</strong>Wazuh indexer et tableaux d’alertes</li>
+      <li><strong>Réponse</strong>Ticket, notification et confinement ciblé</li>
+    </ol>
+    <p class="muted">Prometheus et Grafana suivent la santé du manager et de la cible.</p>
+  </section>
+  <section>
+    <p class="section">Détection</p>
+    <h2>35 règles documentées</h2>
+    <table>
+      <thead><tr><th scope="col">Signal</th><th scope="col">ATT&amp;CK</th><th scope="col">Règle Wazuh</th></tr></thead>
+      <tbody>
+        <tr><td>Arrêt d’un trail</td><td>T1685.002</td><td>100104</td></tr>
+        <tr><td>Lectures S3 groupées</td><td>T1530</td><td>100205</td></tr>
+        <tr><td>Processus de minage au runtime</td><td>T1496.001</td><td>100302</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Chaque fiche décrit la source, le seuil et les faux positifs plausibles.</p>
+  </section>
+  <section>
+    <p class="section">Réponse aux incidents</p>
+    <h2>Quatre playbooks de confinement</h2>
+    <ul>
+      <li>Désactiver une clé de l’identité IAM de test.</li>
+      <li>Rétablir le blocage d’accès public d’un bucket de test.</li>
+      <li>Rétablir la journalisation du trail déclaré.</li>
+      <li>Appliquer le groupe de quarantaine à la cible déclarée.</li>
+    </ul>
+    <p class="muted">Le mode simulation crée un ticket et consigne l’action proposée.</p>
+  </section>
+  <section>
+    <p class="section">Validation locale</p>
+    <h2>49 entrées synthétiques vérifiées dans Wazuh</h2>
+    <ul>
+      <li>La règle S3 100205 se déclenche au 20<sup>e</sup> événement issu de la même adresse IP.</li>
+      <li>Le test de réponse génère un ticket de simulation.</li>
+    </ul>
+    <p class="muted">La recette sur AWS doit mesurer les délais de bout en bout et les faux positifs en activité normale.</p>
+  </section>
+  <section>
+    <p class="section">Démonstration</p>
+    <h2>Vérifier une alerte et sa réponse</h2>
+    <ol>
+      <li>Montrer l’état des sources et de la cible dans Wazuh et Grafana.</li>
+      <li>Relier l’événement à sa règle, puis ouvrir le ticket d’incident.</li>
+      <li>Vérifier le résultat du playbook et présenter les mesures de recette.</li>
+    </ol>
+    <p class="muted">Le <a href="08_guide_demo.md">guide de démonstration</a> décrit la répétition et la capture de secours.</p>
+  </section>
+</main>
+<nav aria-label="Navigation de la présentation" hidden>
+  <button type="button" id="prev">Précédent</button>
+  <output id="page" aria-live="polite"></output>
+  <button type="button" id="next">Suivant</button>
+</nav>
+<script>
+  const slides = [...document.querySelectorAll("main section")];
+  const controls = document.querySelector("nav");
+  const previous = document.querySelector("#prev");
+  const next = document.querySelector("#next");
+  const page = document.querySelector("#page");
+  let current = 0;
+  function show(index) {
+    current = Math.min(slides.length - 1, Math.max(0, index));
+    slides.forEach((slide, position) => { slide.hidden = position !== current; });
+    previous.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+    page.textContent = `${current + 1} / ${slides.length}`;
+    window.scrollTo(0, 0);
+  }
+  previous.addEventListener("click", () => show(current - 1));
+  next.addEventListener("click", () => show(current + 1));
+  window.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft") show(current - 1);
+    if (event.key === "ArrowRight") show(current + 1);
+  });
+  controls.hidden = false;
+  show(0);
+</script>
+</html>

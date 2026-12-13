@@ -1,8 +1,9 @@
-# Guide de démonstration et vidéo de secours
-1. La veille : déployer, vérifier les dashboards, laisser tourner une activité normale.
-2. Montrer le dashboard « PFA - Détection » et Grafana.
-3. Lancer `stratus detonate aws.defense-evasion.cloudtrail-stop`.
-4. Pendant la latence CloudTrail, lancer `ssh_bruteforce.sh` (détection rapide).
-5. Montrer l'alerte, le ticket `INC-*`, la notification, puis le trail relancé (`response_dry_run: "false"`).
-6. `stratus cleanup`, puis `terraform destroy`.
-Enregistrer ce déroulé en vidéo lors d'une répétition réussie.
+# Guide de démonstration
+
+1. Ouvrir la [présentation de soutenance](SOUTENANCE.html) dans un navigateur. Présenter le périmètre AWS et le diagramme de la chaîne de collecte.
+2. Dans le laboratoire déployé, montrer l'agent actif dans Wazuh, les alertes AWS et les métriques de la cible dans Grafana.
+3. Présenter un événement déjà collecté ou rejouer une entrée synthétique avec `wazuh-logtest`. Relever l'identifiant de règle et expliquer la technique ATT&CK. Le replay de règles s'exécute en session de test.
+4. Sur une alerte reçue par le manager, montrer le ticket `INC-*`, la notification configurée et le résultat de l'intégration dans `pfa_soar.jsonl`. Pour une action réelle, montrer l'état de la ressource du laboratoire avant et après et confirmer la reprise.
+5. Afficher les mesures de la recette en précisant la durée de la période normale, les alertes confirmées et les essais encore à qualifier.
+
+La vidéo de secours reprend ces étapes lors d'une répétition. Enregistrer uniquement des journaux et tableaux de bord expurgés des identifiants, adresses et secrets du laboratoire.

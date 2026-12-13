@@ -1,7 +1,7 @@
 """Generates the Wazuh dashboard (OpenSearch Dashboards) and Grafana JSON."""
 import json, pathlib
 here = pathlib.Path(__file__).parent
-IDX = "wazuh-alerts-*"
+IDX = "pfa-wazuh-alerts"
 def vis(i, title, kind, aggs, query="rule.groups:pfa"):
     a = [{"id": "1", "enabled": True, "type": "count", "schema": "metric", "params": {}}] + aggs
     src = {"query": {"query": query, "language": "kuery"}, "filter": [], "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.index"}
@@ -27,12 +27,16 @@ det = [vis("pfa-total", "PFA - Total alerts", "metric", []),
        vis("pfa-rules", "PFA - Top rules", "table", [terms("rule.description")]),
        vis("pfa-ips", "PFA - Source IPs", "table", [terms("data.aws.sourceIPAddress")]),
        vis("pfa-levels", "PFA - Severity", "pie", [terms("rule.level", "segment")])]
-inv = [vis("pfa-agents", "PFA - Events per agent", "table", [terms("agent.name")], ""),
+inv = [vis("pfa-agents", "PFA - Alerts per agent", "table", [terms("agent.name")], ""),
        vis("pfa-services", "PFA - AWS services used", "table", [terms("data.aws.eventSource")], "data.aws.source:cloudtrail"),
        vis("pfa-idents", "PFA - Active identities", "table", [terms("data.aws.userIdentity.arn")], "data.aws.source:cloudtrail"),
-       vis("pfa-ingest", "PFA - Ingestion over time", "histogram", [timeline()], "")]
-objs = det + inv + [dash("pfa-detection", "PFA - Détection", det), dash("pfa-inventory", "PFA - Inventaire et santé", inv)]
-(here/"wazuh_dashboards.ndjson").write_text("\n".join(json.dumps(o) for o in objs) + "\n")
+       vis("pfa-ingest", "PFA - Indexed alerts over time", "histogram", [timeline()], ""),
+       vis("pfa-flows", "PFA - VPC traffic decisions", "table", [terms("data.aws.action")], "data.aws.source:vpc"),
+       vis("pfa-sources", "PFA - Alert sources", "table", [terms("location")], "")]
+index_pattern = {"type": "index-pattern", "id": IDX,
+                 "attributes": {"title": "wazuh-alerts-*", "timeFieldName": "timestamp"}, "references": []}
+objs = [index_pattern] + det + inv + [dash("pfa-detection", "PFA - Détection", det), dash("pfa-inventory", "PFA - Inventaire et santé", inv)]
+(here/"wazuh_dashboards.ndjson").write_text("\n".join(json.dumps(o) for o in objs) + "\n", encoding="utf-8", newline="\n")
 def panel(i, title, expr, unit):
     return {"id": i, "title": title, "type": "timeseries", "datasource": {"type": "prometheus", "uid": "pfaprom"},
             "gridPos": {"x": 12*((i-1) % 2), "y": 8*((i-1)//2), "w": 12, "h": 8},
@@ -42,4 +46,4 @@ g = {"title": "PFA - Santé infrastructure", "uid": "pfahealth", "time": {"from"
     panel(2, "CPU", '100 - avg by(instance)(rate(node_cpu_seconds_total{mode="idle"}[5m]))*100', "percent"),
     panel(3, "Mémoire utilisée", "(1 - node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes)*100", "percent"),
     panel(4, "Trafic sortant", 'rate(node_network_transmit_bytes_total{device!="lo"}[5m])', "Bps")]}
-(here/"grafana_health.json").write_text(json.dumps(g, indent=2))
+(here/"grafana_health.json").write_text(json.dumps(g, indent=2), encoding="utf-8", newline="\n")
