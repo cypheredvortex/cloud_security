@@ -106,10 +106,11 @@ Les CIS Benchmarks (AWS, Kubernetes) donnent des contrôles vérifiables : MFA, 
 Le projet associe un SIEM libre, un détecteur runtime, des règles versionnées, une émulation d'attaques et une réponse prudente. Il ne remplace pas une solution de production : un seul compte, un seul nœud, pas de haute disponibilité, latence liée à la livraison de CloudTrail, couverture partielle d'ATT&CK. Les pistes sont la collecte événementielle (EventBridge), le multi-comptes et l'analyse comportementale par identité.
 
 ## Références
-- CSA, *Top Threats to Cloud Computing Survey Report 2026*.
-- OWASP, *Cloud-Native Application Security Top 10*.
-- MITRE ATT&CK, attack.mitre.org, et notes de la version 19.
-- NIST SP 800-61 Rev. 3, SP 800-92, SP 800-144.
-- CIS Benchmarks AWS et Kubernetes.
-- Documentation Wazuh, Falco, Suricata, AWS CloudTrail.
-- SigmaHQ (github.com/SigmaHQ/sigma) ; stratus-red-team.cloud.
+- Cloud Security Alliance. [Top Threats to Cloud Computing 2026](https://cloudsecurityalliance.org/artifacts/top-threats-to-cloud-computing-2026).
+- OWASP. [Cloud-Native Application Security Top 10](https://owasp.org/projects/cloud-native-application-security-top-10).
+- MITRE ATT&CK. [Matrice Cloud](https://attack.mitre.org/matrices/enterprise/cloud/) et [notes de la version 19](https://attack.mitre.org/resources/updates/updates-april-2026/).
+- NIST. [SP 800-61 Rev. 3, réponse à incident](https://csrc.nist.gov/pubs/sp/800/61/r3/final), [SP 800-92, gestion des journaux](https://csrc.nist.gov/pubs/sp/800/92/final) et [SP 800-144, sécurité du Cloud public](https://csrc.nist.gov/pubs/sp/800/144/final).
+- Center for Internet Security. [CIS Benchmarks](https://www.cisecurity.org/cis-benchmarks).
+- AWS. [Modèle de responsabilité partagée](https://aws.amazon.com/compliance/shared-responsibility-model/) et [guide CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html).
+- Documentation de [Wazuh](https://documentation.wazuh.com/), [Falco](https://falco.org/docs/) et [Suricata](https://docs.suricata.io/).
+- [SigmaHQ](https://github.com/SigmaHQ/sigma) et [Stratus Red Team](https://stratus-red-team.cloud/).

@@ -24,4 +24,4 @@ Le rapport ci-dessous présente les résultats locaux et le protocole de mesure 
 Latence de livraison de CloudTrail ; dépendance à un service de géolocalisation approximatif ; seuils à régler ; un seul compte et un seul nœud ; MISP, Zeek, Shuffle et Cortex non intégrés. Perspectives : EventBridge, multi-comptes, profils comportementaux par identité.
 
 ## Conclusion
-L'architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le replay local valide des chemins de détection, dont une corrélation S3, et le test d'intégration confirme la création d'un ticket en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l'effet du confinement avant la soutenance.
+L’architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le rejeu local valide des chemins de détection, dont une corrélation S3. Les quatre playbooks créent chacun un ticket et journalisent leur action en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l’effet du confinement avant la soutenance.

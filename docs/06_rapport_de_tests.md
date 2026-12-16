@@ -2,7 +2,7 @@
 
 ## Résultats locaux
 
-Les tests Python vérifient les règles de sélection, les cibles autorisées, la géolocalisation avec données fournies et la génération d'un ticket sans action AWS. Les quatre appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
+Les neuf tests Python vérifient la sélection des alertes, les cibles autorisées et la géolocalisation avec des données fournies. Chacun des quatre playbooks crée un ticket et journalise l’action prévue en mode simulation. Les appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
 
 | Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|

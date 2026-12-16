@@ -112,7 +112,7 @@ def plan(alert, conf):
         return None
     trail = conf.get("trail_name")
     if rid == 100104 and aws.get("eventName") == "StopLogging" and trail and params.get("name") == trail:
-        return ("restart_trail", {"name": trail})
+        return ("restart_trail", {"trail_name": trail})
     if rid in (100112, 100121) and params.get("bucketName") in conf.get("managed_buckets", []):
         return ("block_public", {"bucket": params["bucketName"]})
     if rid in (100109, 100205) and who.get("type") == "IAMUser" and who.get("accessKeyId"):
@@ -128,7 +128,7 @@ def execute(action, args, conf):
     import boto3
     s = boto3.Session(region_name=conf["region"])
     if action == "restart_trail":
-        s.client("cloudtrail").start_logging(Name=args["name"])
+        s.client("cloudtrail").start_logging(Name=args["trail_name"])
     elif action == "block_public":
         flags = ["BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets"]
         s.client("s3").put_public_access_block(Bucket=args["bucket"], PublicAccessBlockConfiguration=dict.fromkeys(flags, True))

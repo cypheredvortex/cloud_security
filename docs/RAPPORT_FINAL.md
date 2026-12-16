@@ -1,9 +1,6 @@
 # Conception d'une plateforme de supervision et de détection des menaces dans le Cloud
 
-Réalisé par : [noms] · Encadrant : Pr. JAADOUNI Hatim · EMSI 2026-2027
-
-## Remerciements
-[À rédiger]
+Sghiri Achraf · PFA CIR 2026–2027 · Encadrement par Pr. JAADOUNI Hatim
 
 ## Introduction générale
 Les organisations déplacent leurs applications vers le Cloud, ce qui élargit leur surface d'attaque : identités compromises, stockage exposé, clés divulguées, conteneurs vulnérables, minage et exfiltration. Les ressources étant éphémères et pilotées par API, la défense repose sur la collecte et l'analyse continues des journaux. Ce rapport présente la conception et la réalisation d'une plateforme de supervision et de détection sur AWS. Il suit la démarche du projet : cadrage, état de l'art, conception, réalisation, validation, puis limites et perspectives.
@@ -38,7 +35,7 @@ Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Zeek, S
 ### Choix de la plateforme Cloud
 AWS : CloudTrail offre une traçabilité détaillée des appels API, et des outils d'émulation d'attaque matures existent (Stratus Red Team, CloudGoat). Proxmox éviterait le coût mais n'offre pas de plan de contrôle IAM comparable.
 
-Le porteur du projet vérifie l'éligibilité aux crédits étudiants et les coûts EC2, EBS, S3 et VPC Flow Logs avant le déploiement. La validation du cahier des charges et les points hebdomadaires sont consignés par l'équipe avec l'encadrant.
+L’objectif de la recette est une dépense personnelle de zéro. L’équipe vérifie le plan AWS, les crédits disponibles et l’éligibilité des ressources EC2, EBS, S3 et VPC Flow Logs avant le déploiement. Elle consigne la validation du cahier des charges et les points hebdomadaires avec l’encadrant. [Options sans dépense personnelle](10_remise.md#accès-aws-sans-dépense-personnelle)
 
 ### Planning
 | Phase | Semaines | Jalon |
@@ -167,13 +164,14 @@ Les CIS Benchmarks (AWS, Kubernetes) donnent des contrôles vérifiables : MFA, 
 Le projet associe un SIEM libre, un détecteur runtime, des règles versionnées, une émulation d'attaques et une réponse prudente. Il ne remplace pas une solution de production : un seul compte, un seul nœud, pas de haute disponibilité, latence liée à la livraison de CloudTrail, couverture partielle d'ATT&CK. Les pistes sont la collecte événementielle (EventBridge), le multi-comptes et l'analyse comportementale par identité.
 
 ### Références
-- CSA, *Top Threats to Cloud Computing Survey Report 2026*.
-- OWASP, *Cloud-Native Application Security Top 10*.
-- MITRE ATT&CK, attack.mitre.org, et notes de la version 19.
-- NIST SP 800-61 Rev. 3, SP 800-92, SP 800-144.
-- CIS Benchmarks AWS et Kubernetes.
-- Documentation Wazuh, Falco, Suricata, AWS CloudTrail.
-- SigmaHQ (github.com/SigmaHQ/sigma) ; stratus-red-team.cloud.
+- Cloud Security Alliance. [Top Threats to Cloud Computing 2026](https://cloudsecurityalliance.org/artifacts/top-threats-to-cloud-computing-2026).
+- OWASP. [Cloud-Native Application Security Top 10](https://owasp.org/projects/cloud-native-application-security-top-10).
+- MITRE ATT&CK. [Matrice Cloud](https://attack.mitre.org/matrices/enterprise/cloud/) et [notes de la version 19](https://attack.mitre.org/resources/updates/updates-april-2026/).
+- NIST. [SP 800-61 Rev. 3, réponse à incident](https://csrc.nist.gov/pubs/sp/800/61/r3/final), [SP 800-92, gestion des journaux](https://csrc.nist.gov/pubs/sp/800/92/final) et [SP 800-144, sécurité du Cloud public](https://csrc.nist.gov/pubs/sp/800/144/final).
+- Center for Internet Security. [CIS Benchmarks](https://www.cisecurity.org/cis-benchmarks).
+- AWS. [Modèle de responsabilité partagée](https://aws.amazon.com/compliance/shared-responsibility-model/) et [guide CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html).
+- Documentation de [Wazuh](https://documentation.wazuh.com/), [Falco](https://falco.org/docs/) et [Suricata](https://docs.suricata.io/).
+- [SigmaHQ](https://github.com/SigmaHQ/sigma) et [Stratus Red Team](https://stratus-red-team.cloud/).
 
 
 ## 3. Conception
@@ -268,7 +266,7 @@ Le rapport ci-dessous présente les résultats locaux et le protocole de mesure 
 
 ### Résultats locaux
 
-Les tests Python vérifient les règles de sélection, les cibles autorisées, la géolocalisation avec données fournies et la génération d'un ticket sans action AWS. Les quatre appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
+Les neuf tests Python vérifient la sélection des alertes, les cibles autorisées et la géolocalisation avec des données fournies. Chacun des quatre playbooks crée un ticket et journalise l’action prévue en mode simulation. Les appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
 
 | Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|
@@ -321,7 +319,7 @@ Latence de livraison de CloudTrail ; dépendance à un service de géolocalisati
 
 
 ## Conclusion
-L'architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le replay local valide des chemins de détection, dont une corrélation S3, et le test d'intégration confirme la création d'un ticket en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l'effet du confinement avant la soutenance.
+L’architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le rejeu local valide des chemins de détection, dont une corrélation S3. Les quatre playbooks créent chacun un ticket et journalisent leur action en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l’effet du confinement avant la soutenance.
 
 
 ## Annexe A. Couverture ATT&CK

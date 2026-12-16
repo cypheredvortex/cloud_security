@@ -46,16 +46,31 @@ class T(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             config = base / "conf.json"
-            config.write_text(json.dumps({"dry_run": True, "trail_name": "pfa-trail"}))
-            event = base / "event.json"
-            event.write_text(json.dumps({"id": "test", "rule": {"id": "100104", "level": 14,
-                "description": "CloudTrail stopped", "groups": ["pfa"]}, "data": {"aws": {
-                "eventName": "StopLogging", "requestParameters": {"name": "pfa-trail"}}}}))
+            config.write_text(json.dumps({"dry_run": True, "trail_name": "pfa-trail",
+                "managed_user": "pfa-dev", "managed_buckets": ["pfa-data"],
+                "target_private_ip": "10.20.1.2", "target_instance_id": "i-test"}))
+            cases = [
+                ("100109", "disable_key", {"data": {"aws": {"userIdentity": {
+                    "type": "IAMUser", "userName": "pfa-dev", "accessKeyId": "test"}}}}),
+                ("100121", "block_public", {"data": {"aws": {"requestParameters": {
+                    "bucketName": "pfa-data"}}}}),
+                ("100104", "restart_trail", {"data": {"aws": {"eventName": "StopLogging",
+                    "requestParameters": {"name": "pfa-trail"}}}}),
+                ("100302", "isolate", {"agent": {"ip": "10.20.1.2"}}),
+            ]
             with patch.object(soar, "BASE", base), patch.object(soar, "CONF", config), patch.object(soar, "execute") as execute:
-                soar.main(event)
-            execute.assert_not_called()
-            self.assertTrue((base / "pfa_tickets/INC-test.md").exists())
-            self.assertEqual(json.loads((base / "pfa_soar.jsonl").read_text())["result"], "dry-run")
+                for rule_id, action, fields in cases:
+                    with self.subTest(action=action):
+                        event = base / "event.json"
+                        event.write_text(json.dumps({"id": rule_id, "rule": {"id": rule_id,
+                            "level": 14, "description": action, "groups": ["pfa"]}, **fields}))
+                        soar.main(event)
+                        self.assertTrue((base / f"pfa_tickets/INC-{rule_id}.md").exists())
+                execute.assert_not_called()
+            records = [json.loads(line) for line in (base / "pfa_soar.jsonl").read_text().splitlines()]
+            self.assertEqual([(row["action"]["name"], row["result"]) for row in records],
+                             [(action, "dry-run") for _, action, _ in cases])
+            self.assertEqual(records[2]["action"]["trail_name"], "pfa-trail")
 
     def test_containment_api_actions(self):
         boto = Mock()
@@ -63,7 +78,7 @@ class T(unittest.TestCase):
         flags = dict.fromkeys(("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy",
                                "RestrictPublicBuckets"), True)
         cases = [
-            ("restart_trail", {"name": "pfa-trail"}, "cloudtrail", "start_logging", {"Name": "pfa-trail"}),
+            ("restart_trail", {"trail_name": "pfa-trail"}, "cloudtrail", "start_logging", {"Name": "pfa-trail"}),
             ("block_public", {"bucket": "pfa-data"}, "s3", "put_public_access_block",
              {"Bucket": "pfa-data", "PublicAccessBlockConfiguration": flags}),
             ("disable_key", {"user": "pfa-dev", "key": "test"}, "iam", "update_access_key",

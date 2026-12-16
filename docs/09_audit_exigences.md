@@ -10,7 +10,7 @@ Audit du dépôt `pfa-cloud-detection`, le 13 décembre 2026, à partir du sujet
 | 4. Supervision opérationnelle | CloudTrail, VPC Flow Logs, données S3/DynamoDB et agent configurés. Configuration du manager vérifiée dans Wazuh 4.14.5. Dashboards d'alertes et Grafana fournis | Vérifier chaque source, l'indexation, l'import Wazuh, les métriques et la rétention sur le déploiement |
 | 5. Au moins 15 règles documentées et mappées | 35 règles avec identifiants ATT&CK. 49 entrées synthétiques rejouées avec les résultats attendus | [Bibliothèque](04_bibliotheque_regles.md) et [matrice ATT&CK](05_matrice_attack.md). Les seuils et sources restent à valider en conditions réelles |
 | 6. Rapport de tests d'attaque | Rapport de validation locale, plan de recette et calcul des détections confirmées, délais et faux positifs | Les alertes et mesures de la recette AWS restent à collecter |
-| 7. Trois playbooks de réponse minimum | Quatre playbooks documentés, quatre cibles de confinement testées par la logique, un ticket généré en simulation dans le test d'intégration | Vérifier Telegram/TheHive si configurés et observer les effets des actions sur le laboratoire |
+| 7. Trois playbooks de réponse minimum | Quatre playbooks documentés. Pour chacun, le test d’intégration confirme le ticket et l’audit en simulation. Les quatre appels sont testés avec un client AWS simulé | Vérifier Telegram ou TheHive si configuré et observer les effets des actions sur le laboratoire |
 | 8. Rapport final, présentation et démonstration | Rapport régénéré, présentation HTML autonome et guide de soutenance | Compléter les noms, les résultats de la recette et la vidéo de secours, puis effectuer la démonstration |
 
 ## Constats techniques
@@ -24,3 +24,7 @@ Audit du dépôt `pfa-cloud-detection`, le 13 décembre 2026, à partir du sujet
 ## Acceptation en conditions réelles
 
 L'environnement d'audit ne disposait d'aucun identifiant AWS utilisable. La recette doit établir l'arrivée de chaque source, les délais de bout en bout, le taux de détection, les faux positifs et les effets d'au moins trois playbooks. Elle doit aussi vérifier le volume quotidien, la rétention des index Wazuh et la politique de stockage des preuves. L'option sensible du laboratoire reste désactivée par défaut. [Protocole et données à relever](06_rapport_de_tests.md)
+
+## Vérifications du 16 décembre 2026
+
+Terraform 1.14.3 valide la configuration. Ansible confirme la syntaxe de `site.yml`, `monitoring.yml` et `thehive.yml`. Les neuf tests Python passent et les 49 événements synthétiques correspondent aux règles attendues dans Wazuh 4.14.5. L’état de l’art est disponible en cinq pages. La recette AWS et la validation pédagogique restent à compléter. [Dossier de remise](10_remise.md)

@@ -6,7 +6,7 @@ def inc(f):   # drop the file title, demote headings one level
     t = (d/f).read_text(encoding="utf-8").split("\n", 1)[1]
     return re.sub(r"^(#+) ", r"#\1 ", t, flags=re.M)
 out = ["# Conception d'une plateforme de supervision et de détection des menaces dans le Cloud",
-       "Réalisé par : [noms] · Encadrant : Pr. JAADOUNI Hatim · EMSI 2026-2027", "## Remerciements\n[À rédiger]",
+       "Sghiri Achraf · PFA CIR 2026–2027 · Encadrement par Pr. JAADOUNI Hatim",
        "## Introduction générale\n" + ch["Introduction générale"],
        "## 1. Cahier des charges" + inc("01_cahier_des_charges.md"), "## 2. État de l'art" + inc("02_etat_de_l_art.md"),
        "## 3. Conception" + inc("03_architecture.md"), "## 4. Réalisation\n" + ch["Réalisation"],

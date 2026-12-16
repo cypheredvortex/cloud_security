@@ -1,0 +1,43 @@
+name: Validation du PFA
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+      - name: Vérifier Terraform sans compte AWS
+        working-directory: terraform
+        run: |
+          terraform init -backend=false -lockfile=readonly -input=false
+          terraform validate -no-color
+      - name: Vérifier la syntaxe Ansible
+        working-directory: ansible
+        run: |
+          python -m pip install 'ansible-core==2.19.*'
+          cp secrets.yml.example secrets.yml
+          cp inventory.ini.example inventory.ini
+          printf '\n[soar]\nSOAR_IP\n' >> inventory.ini
+          for playbook in site.yml monitoring.yml thehive.yml; do
+            ansible-playbook -i inventory.ini --syntax-check "$playbook"
+          done
+      - name: Tester la détection et la réponse simulée
+        run: |
+          python -m unittest discover -s tests
+          python tests/check_wazuh.py
+      - name: Vérifier le rapport généré
+        run: |
+          python docs/build_report.py
+          git diff --exit-code -- docs/RAPPORT_FINAL.md

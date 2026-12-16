@@ -27,7 +27,7 @@ Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Zeek, S
 ## Choix de la plateforme Cloud
 AWS : CloudTrail offre une traçabilité détaillée des appels API, et des outils d'émulation d'attaque matures existent (Stratus Red Team, CloudGoat). Proxmox éviterait le coût mais n'offre pas de plan de contrôle IAM comparable.
 
-Le porteur du projet vérifie l'éligibilité aux crédits étudiants et les coûts EC2, EBS, S3 et VPC Flow Logs avant le déploiement. La validation du cahier des charges et les points hebdomadaires sont consignés par l'équipe avec l'encadrant.
+L’objectif de la recette est une dépense personnelle de zéro. L’équipe vérifie le plan AWS, les crédits disponibles et l’éligibilité des ressources EC2, EBS, S3 et VPC Flow Logs avant le déploiement. Elle consigne la validation du cahier des charges et les points hebdomadaires avec l’encadrant. [Options sans dépense personnelle](10_remise.md#accès-aws-sans-dépense-personnelle)
 
 ## Planning
 | Phase | Semaines | Jalon |
