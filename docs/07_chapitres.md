@@ -14,6 +14,9 @@ Les règles CloudTrail sont définies une seule fois dans `detection/rules.py`, 
 ### Réponse
 Pour chaque alerte PFA de niveau 10 ou plus, `custom-soar` crée un ticket, contacte les services de notification et de renseignement configurés et évalue le confinement. Le mode simulation est actif par défaut. L'exécution dépend d'une politique IAM optionnelle et de la liste des ressources du laboratoire.
 
+### Console de soutenance
+Le navigateur pilote des rejeux synthétiques et présente leur journal, les alertes, les tickets, la réponse et les mesures. Le serveur Python réutilise les définitions des règles CloudTrail et le planificateur SOAR. Les trois playbooks modifient l’état de ressources fictives conservées dans SQLite. Le coût de service de ce parcours est nul.
+
 ### Difficultés rencontrées
 La validation dans Wazuh a révélé que la règle parente limitée à la liste AWS intégrée ignorait certaines opérations S3 et d'inventaire. Les règles du projet acceptent désormais les événements CloudTrail en amont de ce filtre. La livraison VPC Flow Logs dispose de son propre bucket.
 
@@ -24,4 +27,4 @@ Le rapport ci-dessous présente les résultats locaux et le protocole de mesure 
 Latence de livraison de CloudTrail ; dépendance à un service de géolocalisation approximatif ; seuils à régler ; un seul compte et un seul nœud ; MISP, Zeek, Shuffle et Cortex non intégrés. Perspectives : EventBridge, multi-comptes, profils comportementaux par identité.
 
 ## Conclusion
-L’architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le rejeu local valide des chemins de détection, dont une corrélation S3. Les quatre playbooks créent chacun un ticket et journalisent leur action en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l’effet du confinement avant la soutenance.
+L’architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le rejeu local valide des chemins de détection, dont une corrélation S3. La console permet de démontrer trois playbooks dans le navigateur. La recette AWS reste nécessaire pour mesurer les délais réels, les faux positifs et l’effet du confinement sur des ressources cloud.

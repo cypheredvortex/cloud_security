@@ -10,3 +10,5 @@ __pycache__/
 **/alerts.json
 **/results.csv
 **/pfa_soar.jsonl
+output/remise/*.zip
+demo/data/

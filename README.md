@@ -8,12 +8,25 @@ PFA CIR 2026-2027 — Encadrant : Pr. JAADOUNI Hatim
 
 [Dossier de remise et état de la recette](docs/10_remise.md) · [État de l’art en PDF](output/pdf/etat-de-l-art.pdf)
 
-## Coût et sécurité (à lire avant)
+## Démonstration gratuite dans le navigateur
+
+Depuis la racine du dépôt, avec Python 3.10 ou ultérieur et un navigateur installé :
+
+```powershell
+python -m demo
+```
+
+Ouvrir `http://127.0.0.1:8080` si le navigateur ne s’ouvre pas. Cliquer sur **Rejouer la suite** pour suivre les journaux, la corrélation, les alertes, les tickets et trois playbooks. Les actions modifient uniquement les ressources fictives dans la base SQLite locale. La console fonctionne hors ligne et sans installation de dépendances Python, Docker, compte cloud ou service facturé. `Ctrl+C` arrête le serveur. Utiliser `--port 8081` si le port est occupé. [Guide de démonstration](docs/08_guide_demo.md)
+
+## Déploiement AWS de référence et coûts
+
+La démonstration gratuite ci-dessus ne déploie aucune ressource AWS. Les commandes ci-dessous concernent uniquement la recette de l’architecture AWS, qui peut entraîner des frais.
+
 - Pour un budget personnel de zéro, vérifier le type de compte AWS et les ressources disponibles avant toute création. [Options d’accès sans dépense personnelle](docs/10_remise.md#accès-aws-sans-dépense-personnelle)
 - Les deux VM (c6i.xlarge + t3.small) génèrent des frais hors crédits. Vérifiez la tarification EC2, des volumes, des adresses publiques et des journaux avant de déployer. Contrôlez les ressources restantes après chaque séance.
 - Utilisez un compte AWS dédié au laboratoire, avec MFA. Ne commitez jamais de secrets.
 
-## Démarrage (Linux ou WSL)
+## Démarrage AWS (Linux ou WSL)
 Prérequis pour le déploiement. Terraform 1.6 ou ultérieur, Ansible Core 2.13 ou ultérieur, AWS CLI configuré pour le compte du laboratoire et une clé SSH ed25519. Sous WSL, vérifiez l’identité AWS depuis le même terminal que Terraform.
 
 1. `cd terraform && cp terraform.tfvars.example terraform.tfvars` (mettre votre IP /32 et e-mail)

@@ -41,7 +41,7 @@
   <section>
     <p class="section">PFA CIR · 2026–2027</p>
     <h1>Conception d’une plateforme de supervision et de détection des menaces dans le Cloud</h1>
-    <p class="muted">Sghiri Achraf<br>AWS et Wazuh<br>Encadrement par Pr. Hatim Jaadouni</p>
+    <p class="muted">Sghiri Achraf<br>Architecture AWS et Wazuh · Console de soutenance locale<br>Encadrement par Pr. Hatim Jaadouni</p>
   </section>
   <section>
     <p class="section">Périmètre</p>
@@ -94,7 +94,8 @@
     <h2>49 entrées synthétiques vérifiées dans Wazuh</h2>
     <ul>
       <li>La règle S3 100205 se déclenche au 20<sup>e</sup> événement issu de la même adresse IP.</li>
-      <li>Le test de réponse génère un ticket de simulation.</li>
+      <li>La console traite 27 journaux synthétiques et détecte les quatre scénarios attendus.</li>
+      <li>Une modification S3 autorisée déclenche un faux positif sur les quatre opérations de référence.</li>
     </ul>
     <p class="muted">La recette sur AWS doit mesurer les délais de bout en bout et les faux positifs en activité normale.</p>
   </section>
@@ -102,11 +103,11 @@
     <p class="section">Démonstration</p>
     <h2>Vérifier une alerte et sa réponse</h2>
     <ol>
-      <li>Montrer l’état des sources et de la cible dans Wazuh et Grafana.</li>
-      <li>Relier l’événement à sa règle, puis ouvrir le ticket d’incident.</li>
-      <li>Vérifier le résultat du playbook et présenter les mesures de recette.</li>
+      <li>Ouvrir la <a href="http://127.0.0.1:8080">console locale</a> et cliquer sur « Rejouer la suite ».</li>
+      <li>Relier le journal à la règle, à la notification et au ticket.</li>
+      <li>Vérifier les changements d’état locaux pour PB1, PB2 et PB3, puis exporter une preuve.</li>
     </ol>
-    <p class="muted">Le <a href="08_guide_demo.md">guide de démonstration</a> décrit la répétition et la capture de secours.</p>
+    <p class="muted">Démarrage hors ligne avec <code>python -m demo</code>. <a href="08_guide_demo.md">Guide de démonstration</a></p>
   </section>
 </main>
 <nav aria-label="Navigation de la présentation" hidden>

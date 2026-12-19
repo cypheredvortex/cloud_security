@@ -1,0 +1,1 @@
+"""Offline cloud detection demonstration."""

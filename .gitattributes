@@ -1,1 +1,2 @@
 *.sh text eol=lf
+response/custom-soar.py text eol=lf

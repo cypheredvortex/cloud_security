@@ -1,5 +1,20 @@
 # Audit des exigences du PFA
 
+## Vérification de la soutenance gratuite, 19 décembre 2026
+
+| Livrable du sujet | Preuve disponible à coût zéro | Recette encore ouverte |
+|---|---|---|
+| 1. Cadrage et état de l’art | [Cahier des charges](01_cahier_des_charges.md) et [état de l’art](02_etat_de_l_art.md) | Validation et suivi avec l’encadrant |
+| 2. Architecture | [Schémas et choix des deux environnements](03_architecture.md) | Validation du périmètre par l’encadrant |
+| 3. Infrastructure par code | Terraform et Ansible pour AWS, configuration Compose du SIEM local et code reproductible de la console | Déploiement et inventaire de l’infrastructure cloud cible |
+| 4. Collecte, détection et dashboards | Console avec événements persistés, alertes et indicateurs. Trois alertes et tickets confirmés séparément dans la pile locale Wazuh | Collecte native de bout en bout, mesures Grafana et rétention AWS |
+| 5. Au moins 15 règles ATT&CK | 35 règles documentées, dont 29 règles CloudTrail et de corrélation consultables dans la console | Couverture et seuils sur la télémétrie de recette |
+| 6. Rapport de tests | [Rejeux, délais locaux et faux positif de référence](06_rapport_de_tests.md) | Mesures sur sources cloud réelles |
+| 7. Au moins trois playbooks | PB1, PB2 et PB3 avec ticket, notification locale et changement d’état sur ressources de démonstration. PB4 testé par simulation de l’intégration Wazuh | Validation des notifications externes et du confinement réel |
+| 8. Rapport, présentation et démonstration | Rapport final, présentation, [parcours dans le navigateur](08_guide_demo.md) et [vidéo de secours](../output/demo/demo-console-gratuite.mp4) | Soutenance et validation pédagogique |
+
+Le déploiement AWS et les campagnes d’attaque réelles ne sont pas établis par cette recette. Le laboratoire de soutenance n’effectue aucun appel cloud et utilise des événements synthétiques. [Matrice Cloud MITRE ATT&CK](https://attack.mitre.org/matrices/enterprise/cloud/)
+
 Audit du dépôt `pfa-cloud-detection`, le 13 décembre 2026, à partir du sujet CIR 2026–2027 de Pr. Hatim Jaadouni. Les résultats s'appuient sur l'inspection du code, des tests locaux et un replay dans le moteur Wazuh 4.14.5.
 
 | Livrable du sujet | État après corrections | Preuve ou recette restante |

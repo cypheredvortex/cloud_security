@@ -25,7 +25,7 @@ Comment concevoir et déployer une plateforme capable de superviser une infrastr
 | F6 | Valider par des attaques contrôlées | Tableau de résultats mesurés |
 
 ### Exigences non fonctionnelles
-Infrastructure reproductible par code, accès d'administration restreint à une IP, moindre privilège, données fictives et secrets hors Git. Le budget mensuel cible est de 20 USD. L'alerte budgétaire informe sur la dépense engagée.
+Infrastructure reproductible par code, accès d'administration restreint à une IP, moindre privilège, données fictives et secrets hors Git. La soutenance impose une dépense de 0. Le déploiement AWS de référence nécessite une vérification distincte du budget et des ressources autorisées.
 
 ### Périmètre
 Inclus : AWS (VPC, EC2, S3, DynamoDB, IAM, CloudTrail), un nœud k3s, Wazuh, Falco.
@@ -35,7 +35,7 @@ Hors périmètre : haute disponibilité, multi-comptes, Azure/GCP, MISP, Zeek, S
 ### Choix de la plateforme Cloud
 AWS : CloudTrail offre une traçabilité détaillée des appels API, et des outils d'émulation d'attaque matures existent (Stratus Red Team, CloudGoat). Proxmox éviterait le coût mais n'offre pas de plan de contrôle IAM comparable.
 
-L’objectif de la recette est une dépense personnelle de zéro. L’équipe vérifie le plan AWS, les crédits disponibles et l’éligibilité des ressources EC2, EBS, S3 et VPC Flow Logs avant le déploiement. Elle consigne la validation du cahier des charges et les points hebdomadaires avec l’encadrant. [Options sans dépense personnelle](10_remise.md#accès-aws-sans-dépense-personnelle)
+La soutenance utilise un laboratoire local sur Python et SQLite pour démontrer les règles CloudTrail, la corrélation, les tickets et trois playbooks sans compte cloud. Pour une recette AWS distincte, l’équipe vérifie le plan AWS, les crédits et l’éligibilité des ressources EC2, EBS, S3 et VPC Flow Logs avant tout déploiement. Elle consigne la validation du cahier des charges et les points hebdomadaires avec l’encadrant. [Options sans dépense personnelle](10_remise.md#accès-aws-sans-dépense-personnelle)
 
 ### Planning
 | Phase | Semaines | Jalon |
@@ -175,6 +175,21 @@ Le projet associe un SIEM libre, un détecteur runtime, des règles versionnées
 
 
 ## 3. Conception
+### Démonstration locale à coût zéro
+
+```mermaid
+flowchart LR
+  U[Navigateur] -->|Scénario prédéfini| C[Collecte de journaux synthétiques]
+  C --> D[23 règles CloudTrail et 6 corrélations]
+  D --> R[Planificateur de réponse SOAR]
+  R --> S[(SQLite sur la machine de démonstration)]
+  S -->|Journaux, alertes, tickets, états et mesures| U
+```
+
+Un serveur HTTP Python écoute sur la boucle locale. SQLite stocke des événements, alertes et tickets liés par identifiants, ainsi que l’état des ressources fictives associé au rejeu. Une transaction regroupe la collecte, la détection, la création du ticket et la mise à jour de la ressource. Les corrélations utilisent l’heure des événements et la même adresse source dans un rejeu. Les définitions des règles et le planificateur de réponse sont communs à la démonstration et au code Wazuh. Les signaux sont synthétiques. La consommation d’API cloud est nulle.
+
+### Architecture AWS de référence
+
 ### Schéma réseau
 ```mermaid
 flowchart TB
@@ -255,6 +270,9 @@ Les règles CloudTrail sont définies une seule fois dans `detection/rules.py`, 
 ### Réponse
 Pour chaque alerte PFA de niveau 10 ou plus, `custom-soar` crée un ticket, contacte les services de notification et de renseignement configurés et évalue le confinement. Le mode simulation est actif par défaut. L'exécution dépend d'une politique IAM optionnelle et de la liste des ressources du laboratoire.
 
+### Console de soutenance
+Le navigateur pilote des rejeux synthétiques et présente leur journal, les alertes, les tickets, la réponse et les mesures. Le serveur Python réutilise les définitions des règles CloudTrail et le planificateur SOAR. Les trois playbooks modifient l’état de ressources fictives conservées dans SQLite. Le coût de service de ce parcours est nul.
+
 ### Difficultés rencontrées
 La validation dans Wazuh a révélé que la règle parente limitée à la liste AWS intégrée ignorait certaines opérations S3 et d'inventaire. Les règles du projet acceptent désormais les événements CloudTrail en amont de ce filtre. La livraison VPC Flow Logs dispose de son propre bucket.
 
@@ -264,9 +282,25 @@ La validation dans Wazuh a révélé que la règle parente limitée à la liste 
 Le rapport ci-dessous présente les résultats locaux et le protocole de mesure à exécuter dans le compte AWS du laboratoire.
 
 
+### Recette de la console à coût zéro
+
+Suite complète sur une base SQLite vierge, vérifiée dans Microsoft Edge le 19 décembre 2026.
+
+| Scénario | Journaux | Règle observée | Réponse locale |
+|---|---:|---|---|
+| Privilèges IAM | 1 | 100109 · T1098.003 | Ticket, notification dans la console, clé inactive (PB1) |
+| Bucket exposé | 1 | 100121 · T1530 | Ticket, notification, blocage public (PB2) |
+| Journalisation interrompue | 1 | 100104 · T1685.002 | Ticket, notification, journalisation rétablie (PB3) |
+| Lectures S3 groupées | 20 | 100205 · T1530 sur le 20e journal | Ticket, notification, clé inactive (PB1) |
+| Activité de référence autorisée | 4 | 100111 sur un changement de politique S3 autorisé | Ticket de triage, aucune action de confinement |
+
+Résultat observé sur les entrées fournies. Quatre détections attendues sur quatre essais et un faux positif sur quatre événements autorisés. Le délai affiché est la durée moyenne entre la réception locale et la détection. L’échantillon synthétique valide les parcours du prototype et ne permet pas d’estimer les performances sur du trafic cloud réel. Le test navigateur a aussi confirmé le filtrage ATT&CK, le lien journal–alerte–ticket, l’export JSON, la vérification manuelle d’un ticket et sa persistance après rechargement.
+
 ### Résultats locaux
 
 Les neuf tests Python vérifient la sélection des alertes, les cibles autorisées et la géolocalisation avec des données fournies. Chacun des quatre playbooks crée un ticket et journalise l’action prévue en mode simulation. Les appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
+
+Dans la pile Wazuh locale complète le 19 décembre 2026, les règles `100104`, `100109` et `100121` ont produit des alertes indexées. Le contrôle a relié chaque identifiant d’alerte à un ticket local et à son action SOAR consignée en mode simulation. Ce test exerce le collecteur, le manager, l’indexeur et l’intégration de réponse sans compte cloud.
 
 | Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|
@@ -319,7 +353,7 @@ Latence de livraison de CloudTrail ; dépendance à un service de géolocalisati
 
 
 ## Conclusion
-L’architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le rejeu local valide des chemins de détection, dont une corrélation S3. Les quatre playbooks créent chacun un ticket et journalisent leur action en simulation. La recette AWS doit mesurer les délais réels, les faux positifs et l’effet du confinement avant la soutenance.
+L’architecture relie des sources AWS et Linux à une bibliothèque de 35 règles et quatre playbooks. Le rejeu local valide des chemins de détection, dont une corrélation S3. La console permet de démontrer trois playbooks dans le navigateur. La recette AWS reste nécessaire pour mesurer les délais réels, les faux positifs et l’effet du confinement sur des ressources cloud.
 
 
 ## Annexe A. Couverture ATT&CK

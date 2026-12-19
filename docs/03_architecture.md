@@ -1,5 +1,20 @@
 # Dossier d'architecture
 
+## Démonstration locale à coût zéro
+
+```mermaid
+flowchart LR
+  U[Navigateur] -->|Scénario prédéfini| C[Collecte de journaux synthétiques]
+  C --> D[23 règles CloudTrail et 6 corrélations]
+  D --> R[Planificateur de réponse SOAR]
+  R --> S[(SQLite sur la machine de démonstration)]
+  S -->|Journaux, alertes, tickets, états et mesures| U
+```
+
+Un serveur HTTP Python écoute sur la boucle locale. SQLite stocke des événements, alertes et tickets liés par identifiants, ainsi que l’état des ressources fictives associé au rejeu. Une transaction regroupe la collecte, la détection, la création du ticket et la mise à jour de la ressource. Les corrélations utilisent l’heure des événements et la même adresse source dans un rejeu. Les définitions des règles et le planificateur de réponse sont communs à la démonstration et au code Wazuh. Les signaux sont synthétiques. La consommation d’API cloud est nulle.
+
+## Architecture AWS de référence
+
 ## Schéma réseau
 ```mermaid
 flowchart TB

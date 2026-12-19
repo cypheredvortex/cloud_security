@@ -1,8 +1,24 @@
 # Rapport de validation de la détection
 
+## Recette de la console à coût zéro
+
+Suite complète sur une base SQLite vierge, vérifiée dans Microsoft Edge le 19 décembre 2026.
+
+| Scénario | Journaux | Règle observée | Réponse locale |
+|---|---:|---|---|
+| Privilèges IAM | 1 | 100109 · T1098.003 | Ticket, notification dans la console, clé inactive (PB1) |
+| Bucket exposé | 1 | 100121 · T1530 | Ticket, notification, blocage public (PB2) |
+| Journalisation interrompue | 1 | 100104 · T1685.002 | Ticket, notification, journalisation rétablie (PB3) |
+| Lectures S3 groupées | 20 | 100205 · T1530 sur le 20e journal | Ticket, notification, clé inactive (PB1) |
+| Activité de référence autorisée | 4 | 100111 sur un changement de politique S3 autorisé | Ticket de triage, aucune action de confinement |
+
+Résultat observé sur les entrées fournies. Quatre détections attendues sur quatre essais et un faux positif sur quatre événements autorisés. Le délai affiché est la durée moyenne entre la réception locale et la détection. L’échantillon synthétique valide les parcours du prototype et ne permet pas d’estimer les performances sur du trafic cloud réel. Le test navigateur a aussi confirmé le filtrage ATT&CK, le lien journal–alerte–ticket, l’export JSON, la vérification manuelle d’un ticket et sa persistance après rechargement.
+
 ## Résultats locaux
 
 Les neuf tests Python vérifient la sélection des alertes, les cibles autorisées et la géolocalisation avec des données fournies. Chacun des quatre playbooks crée un ticket et journalise l’action prévue en mode simulation. Les appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
+
+Dans la pile Wazuh locale complète le 19 décembre 2026, les règles `100104`, `100109` et `100121` ont produit des alertes indexées. Le contrôle a relié chaque identifiant d’alerte à un ticket local et à son action SOAR consignée en mode simulation. Ce test exerce le collecteur, le manager, l’indexeur et l’intégration de réponse sans compte cloud.
 
 | Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|

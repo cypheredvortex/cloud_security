@@ -6,6 +6,8 @@ Réalisé par Sghiri Achraf
 
 Encadrement par Pr. JAADOUNI Hatim
 
+La démonstration sans dépense se lance avec `python -m demo`. Elle couvre la chaîne journal synthétique, détection, notification locale, ticket et confinement d’une ressource fictive. Les preuves AWS ci-dessous concernent une recette distincte qui reste à réaliser. [Guide de démonstration](08_guide_demo.md#soutenance-à-coût-zéro) · [Audit des exigences](09_audit_exigences.md)
+
 | Livrable du sujet | Pièce à consulter | Preuve attendue pour la remise |
 |---|---|---|
 | 1. Cahier des charges et état de l’art | [Cadrage et planning](01_cahier_des_charges.md) · [État de l’art en PDF](../output/pdf/etat-de-l-art.pdf) | Validation du périmètre par l’encadrant et comptes rendus des points hebdomadaires |
@@ -15,7 +17,7 @@ Encadrement par Pr. JAADOUNI Hatim
 | 5. Règles et couverture MITRE ATT&CK | [35 règles](04_bibliotheque_regles.md) · [Matrice de couverture](05_matrice_attack.md) | Résultats de rejeu sur le moteur Wazuh et observations de la recette |
 | 6. Rapport de tests | [Rapport et méthode de mesure](06_rapport_de_tests.md) | Technique, alerte, délai et résultat par essai, taux de détection et faux positifs mesurés sur une fenêtre d’activité normale |
 | 7. Réponse à incident | [Quatre playbooks](playbooks) | Notification, ticket et résultat d’action pour au moins trois playbooks, avec vérification du retour à l’état normal |
-| 8. Rapport, présentation et démonstration | [Rapport en PDF](../output/pdf/rapport-pfa.pdf) · [Présentation HTML](SOUTENANCE.html) · [Présentation en PDF](../output/pdf/soutenance.pdf) · [Vidéo de validation locale](../output/demo/demonstration-locale.mp4) · [Guide de démonstration](08_guide_demo.md) | Démonstration en direct et enregistrement de la répétition AWS |
+| 8. Rapport, présentation et démonstration | [Rapport en PDF](../output/pdf/rapport-pfa.pdf) · [Présentation HTML](SOUTENANCE.html) · [Présentation en PDF](../output/pdf/soutenance.pdf) · [Vidéo de la console gratuite](../output/demo/demo-console-gratuite.mp4) · [Guide de démonstration](08_guide_demo.md) | Démonstration en direct. Recette AWS à vérifier séparément |
 
 ## Accès AWS sans dépense personnelle
 
@@ -43,3 +45,5 @@ La configuration Terraform de référence utilise `c6i.xlarge` pour le manager. 
 ## Point hebdomadaire avec l’encadrant
 
 Pour chaque point, consigner la date, les participants, le SHA présenté, les décisions et les actions convenues. La validation du cahier des charges figure dans le compte rendu correspondant. Joindre les comptes rendus et la référence de la vidéo à la remise.
+
+[Brouillon du message à l’encadrant](MESSAGE_REMISE.md)
