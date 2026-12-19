@@ -186,7 +186,7 @@ flowchart LR
   S -->|Journaux, alertes, tickets, états et mesures| U
 ```
 
-Un serveur HTTP Python écoute sur la boucle locale. SQLite stocke des événements, alertes et tickets liés par identifiants, ainsi que l’état des ressources fictives associé au rejeu. Une transaction regroupe la collecte, la détection, la création du ticket et la mise à jour de la ressource. Les corrélations utilisent l’heure des événements et la même adresse source dans un rejeu. Les définitions des règles et le planificateur de réponse sont communs à la démonstration et au code Wazuh. Les signaux sont synthétiques. La consommation d’API cloud est nulle.
+Un serveur HTTP Python écoute sur la boucle locale. SQLite stocke les événements, alertes, tickets, notifications et ressources fictives associés au rejeu. Chaque étape est exécutée et enregistrée dans une transaction distincte. Les corrélations utilisent l’heure des événements et la même adresse source. Les définitions CloudTrail, le détecteur comportemental et le planificateur de réponse sont partagés avec le code Wazuh. Un catalogue synthétique local illustre l’enrichissement. Le contrôle Wazuh optionnel déclenche un flux distinct dans Docker et lit ses preuves dans l’indexeur. Les deux parcours utilisent des signaux synthétiques et ne consomment aucune API cloud.
 
 ### Architecture AWS de référence
 
@@ -284,7 +284,7 @@ Le rapport ci-dessous présente les résultats locaux et le protocole de mesure 
 
 ### Recette de la console à coût zéro
 
-Suite complète sur une base SQLite vierge, vérifiée dans Microsoft Edge le 19 décembre 2026.
+Suite de référence et scénario comportemental vérifiés dans Microsoft Edge sur une base SQLite vierge le 19 décembre 2026.
 
 | Scénario | Journaux | Règle observée | Réponse locale |
 |---|---:|---|---|
@@ -293,14 +293,15 @@ Suite complète sur une base SQLite vierge, vérifiée dans Microsoft Edge le 19
 | Journalisation interrompue | 1 | 100104 · T1685.002 | Ticket, notification, journalisation rétablie (PB3) |
 | Lectures S3 groupées | 20 | 100205 · T1530 sur le 20e journal | Ticket, notification, clé inactive (PB1) |
 | Activité de référence autorisée | 4 | 100111 sur un changement de politique S3 autorisé | Ticket de triage, aucune action de confinement |
+| Déplacement impossible | 2 | 100402 · T1078.004 sur la seconde connexion | Enrichissement par catalogue synthétique local et ticket de triage |
 
-Résultat observé sur les entrées fournies. Quatre détections attendues sur quatre essais et un faux positif sur quatre événements autorisés. Le délai affiché est la durée moyenne entre la réception locale et la détection. L’échantillon synthétique valide les parcours du prototype et ne permet pas d’estimer les performances sur du trafic cloud réel. Le test navigateur a aussi confirmé le filtrage ATT&CK, le lien journal–alerte–ticket, l’export JSON, la vérification manuelle d’un ticket et sa persistance après rechargement.
+Résultat des six scénarios. 29 journaux, cinq détections attendues sur cinq essais et un faux positif sur quatre événements autorisés. Le délai de la console mesure le traitement local par alerte et exclut les pauses entre les étapes. Le test navigateur a vérifié la reprise après rechargement, les exports JSON et CSV et trois effets locaux. La lecture anonyme et l’authentification de test sont refusées après confinement. Le trail rétabli inscrit un événement témoin. L’échantillon synthétique ne mesure pas les performances sur du trafic cloud réel.
 
 ### Résultats locaux
 
 Les neuf tests Python vérifient la sélection des alertes, les cibles autorisées et la géolocalisation avec des données fournies. Chacun des quatre playbooks crée un ticket et journalise l’action prévue en mode simulation. Les appels de confinement sont testés avec un client AWS simulé. Le moteur Wazuh 4.14.5 a traité 49 événements synthétiques dans un conteneur isolé du réseau.
 
-Dans la pile Wazuh locale complète le 19 décembre 2026, les règles `100104`, `100109` et `100121` ont produit des alertes indexées. Le contrôle a relié chaque identifiant d’alerte à un ticket local et à son action SOAR consignée en mode simulation. Ce test exerce le collecteur, le manager, l’indexeur et l’intégration de réponse sans compte cloud.
+Dans la pile Wazuh locale complète le 19 décembre 2026, le bouton de la console a déclenché les règles `100104`, `100109` et `100121`. Il a vérifié les identifiants de journaux dans les alertes indexées, leur champ ATT&CK, les tickets et les réponses SOAR en simulation. Le délai observé entre injection et réponse allait de 1,53 à 1,77 seconde pour cet essai. Le rapport utilise les identifiants ATT&CK actuels. Wazuh 4.14 utilise les identifiants historiques `T1562.008` pour `T1685.002` et `T1562.007` pour `T1686.001`. [Preuves du SIEM local](../output/demo/verification-wazuh.json)
 
 | Signal journalisé | Technique ATT&CK | Résultat observé |
 |---|---|---|

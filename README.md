@@ -16,7 +16,9 @@ Depuis la racine du dépôt, avec Python 3.10 ou ultérieur et un navigateur ins
 python -m demo
 ```
 
-Ouvrir `http://127.0.0.1:8080` si le navigateur ne s’ouvre pas. Cliquer sur **Rejouer la suite** pour suivre les journaux, la corrélation, les alertes, les tickets et trois playbooks. Les actions modifient uniquement les ressources fictives dans la base SQLite locale. La console fonctionne hors ligne et sans installation de dépendances Python, Docker, compte cloud ou service facturé. `Ctrl+C` arrête le serveur. Utiliser `--port 8081` si le port est occupé. [Guide de démonstration](docs/08_guide_demo.md)
+Ouvrir `http://127.0.0.1:8080` si le navigateur ne s’ouvre pas. Préparer **Bucket exposé** et suivre le bouton d’action du pipeline pour collecter les journaux, analyser l’alerte, créer le ticket, appliquer le playbook et vérifier le résultat. Le **Mode présentation** agrandit les résultats à projeter. Les actions modifient uniquement des ressources fictives dans SQLite. La console fonctionne hors ligne, sans dépendance Python supplémentaire, Docker ni compte cloud. `Ctrl+C` arrête le serveur. Utiliser `--port 8081` si le port est occupé. [Guide de démonstration](docs/08_guide_demo.md)
+
+La section **SIEM Wazuh** permet aussi de tester le collecteur, le moteur, l’indexeur et les tickets du SIEM local, avec Docker et la pile gratuite 4.14.5 configurée une fois. Le tableau de recette précise le périmètre qui reste ouvert. [Démarrage Wazuh local](docs/08_guide_demo.md#contrôle-wazuh-dans-le-navigateur) · [Audit du brief](docs/09_audit_exigences.md)
 
 ## Déploiement AWS de référence et coûts
 

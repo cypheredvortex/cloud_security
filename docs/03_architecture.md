@@ -11,7 +11,7 @@ flowchart LR
   S -->|Journaux, alertes, tickets, états et mesures| U
 ```
 
-Un serveur HTTP Python écoute sur la boucle locale. SQLite stocke des événements, alertes et tickets liés par identifiants, ainsi que l’état des ressources fictives associé au rejeu. Une transaction regroupe la collecte, la détection, la création du ticket et la mise à jour de la ressource. Les corrélations utilisent l’heure des événements et la même adresse source dans un rejeu. Les définitions des règles et le planificateur de réponse sont communs à la démonstration et au code Wazuh. Les signaux sont synthétiques. La consommation d’API cloud est nulle.
+Un serveur HTTP Python écoute sur la boucle locale. SQLite stocke les événements, alertes, tickets, notifications et ressources fictives associés au rejeu. Chaque étape est exécutée et enregistrée dans une transaction distincte. Les corrélations utilisent l’heure des événements et la même adresse source. Les définitions CloudTrail, le détecteur comportemental et le planificateur de réponse sont partagés avec le code Wazuh. Un catalogue synthétique local illustre l’enrichissement. Le contrôle Wazuh optionnel déclenche un flux distinct dans Docker et lit ses preuves dans l’indexeur. Les deux parcours utilisent des signaux synthétiques et ne consomment aucune API cloud.
 
 ## Architecture AWS de référence
 

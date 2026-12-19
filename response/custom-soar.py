@@ -28,11 +28,11 @@ def km(a, b):
     h = math.sin((la2-la1)/2)**2 + math.cos(la1)*math.cos(la2)*math.sin((lo2-lo1)/2)**2
     return 12742 * math.asin(math.sqrt(min(1, h)))
 
-def anomalies(aws, geo, state, conf, now):
+def anomalies(aws, geo, state, conf, now, *, eligible_source=public):
     """Pure function: returns the anomaly names for one event and updates state."""
     out, ip = [], aws.get("sourceIPAddress", "")
     who = aws.get("userIdentity", {})
-    if not public(ip):
+    if not eligible_source(ip):
         return out
     arn = who.get("arn", "")
     if re.search(r":assumed-role/.+/i-[0-9a-f]+$", arn) and ip not in conf.get("lab_ips", []):

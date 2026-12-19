@@ -29,21 +29,21 @@
     <field name="aws.source" type="pcre2">^cloudtrail$</field>
     <field name="aws.eventName" type="pcre2">^(StopLogging|DeleteTrail)$</field>
     <description>PFA: CloudTrail stopped or deleted</description>
-    <mitre><id>T1685.002</id></mitre>
+    <mitre><id>T1562.008</id></mitre>
   </rule>
   <rule id="100105" level="10">
     <if_sid>80200,80202</if_sid>
     <field name="aws.source" type="pcre2">^cloudtrail$</field>
     <field name="aws.eventName" type="pcre2">^(UpdateTrail|PutEventSelectors)$</field>
     <description>PFA: CloudTrail configuration changed</description>
-    <mitre><id>T1685.002</id></mitre>
+    <mitre><id>T1562.008</id></mitre>
   </rule>
   <rule id="100106" level="12">
     <if_sid>80200,80202</if_sid>
     <field name="aws.source" type="pcre2">^cloudtrail$</field>
     <field name="aws.eventName" type="pcre2">^DeleteFlowLogs$</field>
     <description>PFA: VPC Flow Logs deleted</description>
-    <mitre><id>T1685.002</id></mitre>
+    <mitre><id>T1562.008</id></mitre>
   </rule>
   <rule id="100107" level="8">
     <if_sid>80200,80202</if_sid>
@@ -129,7 +129,7 @@
     <field name="aws.eventName" type="pcre2">^AuthorizeSecurityGroupIngress$</field>
     <regex type="pcre2">0\.0\.0\.0/0</regex>
     <description>PFA: Security group opened</description>
-    <mitre><id>T1686.001</id></mitre>
+    <mitre><id>T1562.007</id></mitre>
   </rule>
   <rule id="100119" level="4">
     <if_sid>80200,80202</if_sid>

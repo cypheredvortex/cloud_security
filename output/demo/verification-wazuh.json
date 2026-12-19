@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "checked_at": "2026-12-19T19:27:50.353005+00:00",
+  "evidence": [
+    {
+      "event_id": "d42b406a-2100-4a34-8cf1-9982bf293286",
+      "alert_id": "1797708464.6066",
+      "index": "wazuh-alerts-4.x-2026.12.19",
+      "indexed_rule": "100104",
+      "action": "restart_trail",
+      "wazuh_mitre": [
+        "T1562.008"
+      ],
+      "result": "dry-run",
+      "ticket": "INC-1797708464.6066.md",
+      "response_delay_seconds": 1.533
+    },
+    {
+      "event_id": "bb69fe34-697f-4a12-83ad-6aff59fd3137",
+      "alert_id": "1797708464.6697",
+      "index": "wazuh-alerts-4.x-2026.12.19",
+      "indexed_rule": "100109",
+      "action": "disable_key",
+      "wazuh_mitre": [
+        "T1098.003"
+      ],
+      "result": "dry-run",
+      "ticket": "INC-1797708464.6697.md",
+      "response_delay_seconds": 1.693
+    },
+    {
+      "event_id": "a4bd8eee-feaf-4f98-baee-d12bf4362748",
+      "alert_id": "1797708464.7604",
+      "index": "wazuh-alerts-4.x-2026.12.19",
+      "indexed_rule": "100121",
+      "action": "block_public",
+      "wazuh_mitre": [
+        "T1530"
+      ],
+      "result": "dry-run",
+      "ticket": "INC-1797708464.7604.md",
+      "response_delay_seconds": 1.769
+    }
+  ]
+}
